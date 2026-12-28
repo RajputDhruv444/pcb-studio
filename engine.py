@@ -146,6 +146,8 @@ def main(q):
             dsn.write_text(s.replace(marker, region + marker, 1))
         run(
             os.environ.get("PCB_ROUTER", "freerouting"),
+            "--usage_and_diagnostic_data.disable_analytics=true",
+            "--profile.allow_telemetry=false",
             "-Xmx1g",
             "-de",
             "board.dsn",
