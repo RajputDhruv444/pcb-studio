@@ -55,7 +55,7 @@ def test_package():
  r=client.post('/api',json=dict(board=d['board'],action='package')).json()
  assert 'download' in r,r
  with zipfile.ZipFile(io.BytesIO(base64.b64decode(r['download']))) as z:
-  for ext in ['.gtl','.gbl','.drl','positions.csv','drill.pdf','bom.csv']:
+  for ext in ['.gtl','.gbl','.drl','positions.csv','drill.pdf','bom.csv','board.kicad_sch','board.kicad_pro']:
    assert any(n.endswith(ext) and z.read(n) for n in z.namelist())
 
 @pytest.mark.parametrize('op',['plane','keepout'])
@@ -73,3 +73,9 @@ def test_wires():
  d=call(d['board'],action='edit',op='add',kind='DIP8',ref='U1',value='Socket',at=[30,30])
  d=call(d['board'],action='edit',op='wire',pair=[['U1','1'],['U1','4']],net='N1')
  assert sorted(a['num'] for a in d['parts'][0]['pads'] if a['net']=='N1')==['1','4']
+def test_schematic():
+ import io,base64,zipfile,json
+ data=client.post('/api',json=dict(board=led,action='schematic')).json()
+ assert 'download' in data,data
+ with zipfile.ZipFile(io.BytesIO(base64.b64decode(data['download']))) as z:
+  assert z.read('board.kicad_sch') and json.loads(z.read('erc.json'))['sheets']

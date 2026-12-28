@@ -22,6 +22,9 @@ def main(q):
  b=p.LoadBoard(str(file))
  if not b:raise ValueError('Invalid PCB')
  action=q.get('action','inspect')
+ if action=='schematic':
+  from schematic import download
+  return download(b,run)
  if action=="pdf":
   from art import print_sheet
   import base64
@@ -66,7 +69,7 @@ def main(q):
  report=json.loads(Path('report.json').read_bytes())
  if action=='package':
   from manufacture import package
-  return package(b,report,cli)
+  return package(b,report,cli,run)
  box=b.GetBoardEdgesBoundingBox()
  if box.GetWidth()<=0:raise ValueError('Missing board outline')
  def part(f):

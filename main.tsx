@@ -30,14 +30,15 @@ begin(start&&op!=='track'?undefined:at)}
 }
 const pins=b?.parts.flatMap(p=>p.pads.map(a=>({ref:p.ref,pin:a.num,net:a.net})))||[]
 async function load(board:string,action='inspect',options={}){
+if(ctrl.current)return
 status(action);error('');const c=new AbortController();ctrl.current=c
 try{
 const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,action,...options}),signal:c.signal})
 const d=await r.json();if(!r.ok||d.error)throw Error(d.error||d.detail||'Request failed')
-if(d.download){const a=document.createElement('a');a.href='data:application/octet-stream;base64,'+d.download;a.download=action==='package'?'fabrication.zip':'artwork.pdf';a.click();return}
+if(d.download){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(d.download),v=>v.charCodeAt(0))]));a.download=action==='package'?'fabrication.zip':action==='schematic'?'circuit.zip':'artwork.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return}
 if(b&&b.board!==d.board&&!("history" in options)){past.current=[...past.current.slice(-14),b.board];future.current=[]}
 set(d);try{localStorage.setItem("pcb.v1",d.board)}catch{error("Local recovery storage full. Save PCB.")}
-}catch(e){error(String(e))}finally{status('')}}
+}catch(e){error(String(e))}finally{ctrl.current=null;status('')}}
 useEffect(()=>{const saved=localStorage.getItem("pcb.v1");if(saved){title("Recovered board");load(saved);return}fetch('/examples/bridge.kicad_pcb').then(r=>r.text()).then(s=>load(s))},[])
 const [x,y,w,h]=b?.box||[0,0,40,25],f=b?.parts.find(p=>p.ref===sel),issues=b?[...b.report.violations,...b.report.unconnected_items]:[]
 const color=(l:string)=>l==='F.Cu'?'#ff8062':l==='B.Cu'?'#56abff':'#b596ff'
@@ -47,7 +48,7 @@ return <main className={light?'light':''}>
 <h3>Projects</h3><button onClick={()=>{const w=prompt('Width mm','60'),h=prompt('Height mm','40');if(w&&h){title('Untitled');load('','new',{w,h})}}}>＋ Blank board</button>
 {['indicator','bridge'].map(k=><button key={k} onClick={async()=>{title(k);load(await (await fetch('/examples/'+k+'.kicad_pcb')).text())}}>{k==='indicator'?'LED indicator':'Signal bridge'}</button>)}
 <button disabled={!past.current.length} onClick={()=>rewind()}>↶ Undo</button><button disabled={!future.current.length} onClick={()=>rewind(true)}>↷ Redo</button>
-<h3>Copper layers</h3>{b?.layers.map(l=><button key={l} onClick={()=>hide(hidden.includes(l)?hidden.filter(i=>i!==l):[...hidden,l])}><span style={{color:color(l)}}>■</span> {l}<i/>{hidden.includes(l)?'Hidden':'Visible'}</button>)}
+<p>Approximate view · verify geometry in KiCad. Save a backup before editing.</p><h3>Copper layers</h3>{b?.layers.map(l=><button key={l} onClick={()=>hide(hidden.includes(l)?hidden.filter(i=>i!==l):[...hidden,l])}><span style={{color:color(l)}}>■</span> {l}<i/>{hidden.includes(l)?'Hidden':'Visible'}</button>)}
 <h3>Components · {b?.parts.length}</h3><input placeholder="Find reference or value" value={filter} onChange={e=>search(e.target.value)}/>
 {b?.parts.filter(p=>(p.ref+p.value).toLowerCase().includes(filter.toLowerCase())).map((p,i)=><button key={i} className={p===f?'active':''} onClick={()=>pick(p.ref)}>{p.ref}<i/>{p.value}</button>)}</aside>
 <section><nav>{['Inspect','Circuit','Edit','Route','Print','3D','Calc'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>{open(t);tool("select");begin(undefined)}}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
@@ -74,6 +75,7 @@ Grid<input type="number" min=".1" step=".1" value={grid} onChange={e=>snap(+e.ta
 {f&&<><button onClick={()=>edit('rotate')}>Rotate {sel} 90°</button><button onClick={()=>edit('lock')}>{f.locked?'Unlock':'Lock'} {sel}</button><button onClick={()=>{const value=prompt('Value',f.value);if(value)edit('value',{value})}}>Change value</button></>}
 </>}
 {tab==='Circuit'&&<>
+<button onClick={()=>load(b!.board,'schematic')}>↓ KiCad schematic + ERC</button><p>Curated two-pin parts only. Verify polarity and values. Symbols inferred from footprint.</p>
 <h3>Physical pin netlist</h3><p>Select a component. Assign matching labels to connect pins, including GND or VCC. Check device pinouts separately.</p>
 {f?.pads.map((a,i)=><button key={i} onClick={()=>{const net=prompt('Net name',a.net||'GND');if(net)edit('pin',{pin:a.num,net})}}>{sel}.{a.num} → {a.net||'Assign'}</button>)}
 <button onClick={()=>save('nets.json',JSON.stringify(pins,null,2))}>↓ Netlist</button>

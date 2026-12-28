@@ -2,7 +2,7 @@ import base64,csv,zipfile,json
 from pathlib import Path
 from art import print_sheet
 
-def package(b,report,cli):
+def package(b,report,cli,run):
  if report['unconnected_items'] or any(v['severity']=='error' for v in report['violations']):
   raise ValueError('Resolve DRC errors and missing connections before export.')
  if not b.GetFootprints() or any(not pad.GetNetname() for pad in b.GetPads()):
@@ -16,6 +16,11 @@ def package(b,report,cli):
   for f in b.GetFootprints():
    writer.writerow(["'"+v if v.lstrip().startswith(('=','+','-','@')) else v for v in (f.GetReference(),f.GetValue(),str(f.GetFPID().GetLibItemName()))])
  with zipfile.ZipFile('bundle.zip','w',zipfile.ZIP_DEFLATED) as z:
+  from schematic import schematic,symbols
+  if len(b.GetFootprints())<=25 and all(str(f.GetFPID().GetLibNickname())+':'+str(f.GetFPID().GetLibItemName()) in symbols for f in b.GetFootprints()):
+   for path in schematic(b,run):z.write(path)
+   if any(v.get('severity')=='error' for s in json.loads(Path('erc.json').read_text())['sheets'] for v in s['violations']):raise ValueError('Resolve ERC errors before export. See Circuit.')
+  z.write('/usr/share/kicad/template/kicad.kicad_pro','board.kicad_pro')
   for path in [*Path('plots').glob('*'),Path('board.kicad_pcb'),Path('report.json'),Path('bom.csv'),Path('positions.csv')]:
    if path.is_file():z.write(path)
   z.writestr('metadata.json',json.dumps(dict(format=1,layers=b.GetCopperLayerCount(),rules='KiCad standalone defaults. Review before fabrication.',warnings=len(report['violations']))))
