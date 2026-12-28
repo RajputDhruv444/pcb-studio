@@ -8,7 +8,8 @@ try {
     viewport: { width: 1440, height: 900 },
   });
   page.setDefaultTimeout(30000);
-  page.on("pageerror", (err) => console.error(err));
+  const errors = [];
+  page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("http://127.0.0.1:8766");
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
@@ -27,6 +28,18 @@ try {
   await page.getByText("Findings · 0").waitFor();
   await click("Calc");
   assert(await page.getByText("Engineering estimates").isVisible());
+  await click("Library");
+  await click("Timer:NE555P");
+  await page.getByText("8 · VCC · power_in").waitFor();
+  await page.screenshot({ path: "docs/library.png" });
+  await page.getByLabel("More example boards").selectOption("monitor");
+  await page.getByText("Components · 4").waitFor();
+  await click("Lab");
+  await page.getByLabel("Analysis").selectOption("ac");
+  await click("Simulate");
+  await page.getByText("Probe · 241 samples").waitFor();
+  await page.screenshot({ path: "docs/lab.png" });
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }

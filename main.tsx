@@ -1,3 +1,4 @@
+import { Lab } from "./Lab";
 import { Library } from "./Library";
 import { request } from "./bridge";
 import React, { useEffect, useState as state } from "react";
@@ -52,6 +53,7 @@ function save(name: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const studies: Record<string, string> = {
+  monitor: "Battery monitor",
   flasher: "555 LED flasher",
   regulator: "5 V regulator",
   driver: "Relay coil driver",
@@ -335,6 +337,7 @@ function App() {
             "Route",
             "Print",
             "3D",
+            "Lab",
             "Calc",
           ].map((t) => (
             <button
@@ -362,7 +365,14 @@ function App() {
             Fit
           </button>
         </nav>
-        {tab === "Circuit" && b ? (
+        {tab === "Lab" && b ? (
+          <Lab
+            key={b.board.length}
+            board={b.board}
+            nets={pins.map((p) => p.net)}
+            save={save}
+          />
+        ) : tab === "Circuit" && b ? (
           <Diagram b={b} wire={(pair, net) => edit("wire", { pair, net })} />
         ) : tab === "3D" && b ? (
           <Preview b={b} />
@@ -842,8 +852,10 @@ function Calc() {
     "Rise °C": 10,
     "Drill mm": 0.4,
     "Ring mm": 0.2,
+    "C µF": 1,
+    "Thermal resistance K/W": 50,
   });
-  const [s, f, i, a, b, l, w, t, dt, d, r] = Object.values(v);
+  const [s, f, i, a, b, l, w, t, dt, d, r, cap, theta] = Object.values(v);
   const R = (0.01724 * l) / (w * t);
   return (
     <>
@@ -865,6 +877,12 @@ function Calc() {
             "Ohm · V/R1 (A)": s / a,
             "LED series Ω": (s - f) / i,
             "Divider V": (s * b) / (a + b),
+            "Series Ω": a + b,
+            "Parallel Ω": (a * b) / (a + b),
+            "R1 power W": (s * s) / a,
+            "RC time ms": (a * cap) / 1000,
+            "Stored energy µJ": 0.5 * cap * s * s,
+            "R1 rise K": (theta * s * s) / a,
             "Copper Ω": R,
             "Drop V": R * i,
             "IPC-2221 external A":

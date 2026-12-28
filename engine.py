@@ -2,6 +2,10 @@ import json, subprocess, os
 from pathlib import Path
 import pcbnew as p
 
+if os.name == "nt":
+    import ctypes
+
+    ctypes.windll.kernel32.SetErrorMode(3)
 if os.name == "posix":
     import resource
 
@@ -56,6 +60,10 @@ def main(q):
     if not b:
         raise ValueError("Invalid PCB")
     action = q.get("action", "inspect")
+    if action == "simulate":
+        from simulation import simulate
+
+        return simulate(b, q)
     if action == "schematic":
         from schematic import download
 

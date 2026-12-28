@@ -141,3 +141,20 @@ nav button {
 .error {
   color: #fa876f;
 }
+.bench {
+  padding: 20px;
+  overflow: auto;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg);
+}
+.bench fieldset {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border: none;
+  padding: 0;
+}
+.bench pre {
+  overflow: auto;
+}

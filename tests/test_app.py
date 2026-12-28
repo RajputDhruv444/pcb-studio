@@ -265,3 +265,44 @@ def test_negative_and_drill():
         ]
         ys = sorted(y * mm for x, y in centres if abs(x * mm - 21.025) < 0.01)
         assert len(ys) == 2 and ys[1] - ys[0] == pytest.approx(2.54, abs=0.001)
+
+
+@pytest.mark.parametrize("mode", ["op", "dc", "ac", "tran"])
+def test_spice(mode):
+    import math
+
+    raw = (root / "examples/monitor.kicad_pcb").read_text()
+    r = client.post(
+        "/api",
+        json=dict(
+            board=raw, action="simulate", source="VIN", probe="OUT", mode=mode, volts=5
+        ),
+    ).json()
+    assert "rows" in r, r
+    rows = r["rows"]
+    if mode in ("op", "dc"):
+        assert rows[-1][1:3] == pytest.approx([2.5, 0.00025])
+        if mode == "dc":
+            assert len(rows) == 101
+    if mode == "ac":
+        point = min(rows, key=lambda row: abs(row[0] - 318.31))
+        assert point[1] == pytest.approx(0.5 / math.sqrt(2), rel=0.03)
+        assert point[3] == pytest.approx(-45, abs=1.5)
+    if mode == "tran":
+        point = min(rows, key=lambda row: abs(row[0] - 0.0005015))
+        assert point[1] == pytest.approx(2.5 * (1 - math.exp(-1)), abs=0.01)
+
+
+def test_model_rejection():
+    r = client.post(
+        "/api",
+        json=dict(
+            board=led,
+            action="simulate",
+            source="VCC",
+            probe="LED_A",
+            mode="op",
+            volts=5,
+        ),
+    ).json()
+    assert "no verified" in r["error"]
