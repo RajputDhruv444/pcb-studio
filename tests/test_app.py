@@ -34,3 +34,17 @@ def test_pdf(mirror):
  assert abs(circles[0].x0-circles[1].x0)/unit==pytest.approx(30,abs=.01)
  assert (circles[0].x0<circles[1].x0)!=mirror
  assert any(abs(r['rect'].width/unit-40)<.01 and abs(r['rect'].height/unit-25)<.01 for r in paths)
+
+led=(root/'examples/indicator.kicad_pcb').read_text()
+def test_placement():
+ a=call(led,action='edit',op='lock',ref='J1')
+ b=call(a['board'],action='edit',op='place')
+ assert next(f for f in b['parts'] if f['ref']=='J1')['at']==[26,34]
+ assert {pad['net'] for f in b['parts'] for pad in f['pads']}=={'VCC','LED_A','GND'}
+ assert len(b['report']['unconnected_items'])==3
+ assert not call(b['board'],action='route')['report']['unconnected_items']
+def test_create():
+ d=call('',action='new',w=50,h=30)
+ d=call(d['board'],action='edit',op='add',kind='Resistor',ref='R1',value='100',at=[30,30])
+ d=call(d['board'],action='edit',op='pin',ref='R1',pin='1',net='GND')
+ assert any(a['net']=='GND' for a in d['parts'][0]['pads'])

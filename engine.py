@@ -14,6 +14,9 @@ def cli(*args):run('kicad-cli','pcb',*args,'board.kicad_pcb')
 file=Path('board.kicad_pcb')
 def main(q):
  raw=q['board']
+ from design import blank,edit
+ if q.get('action')=='new':
+  p.SaveBoard(str(file),blank(q));raw=file.read_text();q['action']='inspect'
  if not raw.lstrip().startswith('(kicad_pcb') or '\0' in raw:raise ValueError('Expected a KiCad PCB')
  file.write_text(raw,encoding='utf8')
  b=p.LoadBoard(str(file))
@@ -24,6 +27,10 @@ def main(q):
   import base64
   print_sheet(b,q,cli,"sheet.pdf")
   return dict(download=base64.b64encode(Path("sheet.pdf").read_bytes()).decode())
+ if action=='edit':
+  edit(b,q)
+  if not p.SaveBoard(str(file),b):raise ValueError('Save failed')
+  raw=file.read_text();action='inspect'
  if action=='route':
   count=int(q.get('count') or b.GetCopperLayerCount())
   if count not in [1,2,4,6,8]:raise ValueError('Invalid copper stack')
