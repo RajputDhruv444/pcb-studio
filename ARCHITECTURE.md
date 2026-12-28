@@ -16,3 +16,22 @@ The canonical editable document is KiCad PCB text. The browser stores one recove
 ## Calculator assumptions
 
 V is volts, I amperes, R ohms. Ohm current = V/R1. LED resistance = (V − Vf)/I. Round up to a standard value and check I²R dissipation. Unloaded divider = V R2/(R1 + R2). Copper resistance at 20 °C = 0.01724 L/(w t) for length and width in mm and foil thickness in µm. Drop = IR. Legacy external IPC-2221 estimate = 0.048 ΔT^0.44 A^0.725 amperes for rise in °C and trace cross-section A in square mils. No ambient, cooling, plane or transient model. Verify thermals independently. Via pad diameter = drill + twice radial ring in mm, before plating and tolerance allowances.
+
+## Desktop and library data paths
+
+```mermaid
+flowchart LR
+    A[WinForms and WebView2] -->|origin-checked JSON message| B[Per-job KiCad Python]
+    D[Browser developer mode] -->|loopback only| F[FastAPI]
+    F --> B
+    B --> K[pcbnew and KiCad CLI]
+    B --> R[Freerouting native CLI]
+    B --> S[ngspice shared library]
+    B --> L[Read-only SQLite catalogue]
+```
+
+The desktop maps a fixed virtual HTTPS host to the compiled UI, disallows external navigations and handles only messages from its exact index URL. The desktop embeds no HTTP listener. A fresh KiCad Python process receives a job in a temporary directory, with a 120-second host timeout. Only the Linux developer worker applies POSIX resource limits. Per-user revisions are IndexedDB objects keyed by timestamp. Stock and favorites use local storage. Treat local storage as a convenience cache and save independent PCB files.
+
+The index builder reads trusted installed KiCad 9 library trees at setup. Search returns bounded SQL results using parameterized values. Pin extraction depends on KiCad 9 library formatting and follows local symbol inheritance. Footprint resolution requires an indexed installation entry. Loading uses pcbnew. Matching pad numbers are necessary but insufficient. Resolve ambiguous mappings manually.
+
+Additional calculator formulas use series R1+R2, parallel R1 R2/(R1+R2), resistor power V²/R1, stored energy CV²/2, time constant R1 C and estimated steady rise θP for user-supplied thermal resistance in K/W. No thermal coupling or PCB boundary model is included.

@@ -1,4 +1,27 @@
-# Windows with WSL 2
+# Windows desktop preview
+
+Use the **Windows x64** workflow on dev/pcb-studio-mvp. Select a successful run in the [Actions list](https://github.com/RajputDhruv444/pcb-studio/actions/workflows/windows.yml) and download **PCB-Studio-Windows-x64-review** from Artifacts while signed in. These are temporary unsigned test builds. Do not bypass SmartScreen, Defender or organizational controls. Obtain a trusted build if your system blocks it.
+
+## Installation
+
+1. Use a supported x64 Windows environment with Microsoft Edge WebView2 Evergreen installed. This system component normally ships on Windows 11. It is not included in this preview. If absent, use the official Microsoft WebView2 installer before going offline.
+2. Extract the outer Actions archive into a short local path. Check SHA256SUMS.txt against PowerShell's `Get-FileHash .\PCB-Studio-Setup-x64.exe`. Hashes detect corruption. They do not authenticate the publisher.
+3. Run PCB-Studio-Setup-x64.exe. Choose a per-user folder and open **PCB Studio** from the desktop or Start menu. For portable use, extract PCB-Studio-Portable-x64.zip fully and open PCB-Studio.exe. Keep the folder structure intact. Both editions store user data under the same local Windows account.
+4. Open Signal bridge. In Route, select Front only and route. Confirm zero open connections. Use Save PCB to choose a local destination. The desktop host opens no HTTP port and does not start a separate browser.
+5. Before updating, export important boards to a folder outside the application tree. Close the window before upgrading. Uninstall through Installed apps. Local logs and the WebView profile remain under %LOCALAPPDATA%\PCB Studio. Removing that folder deletes recovery data, inventory and revisions.
+
+The desktop worker runs KiCad's own Python and pcbnew with local PDF dependencies. The host includes .NET and starts a worker only for requested operations. No developer installation of Python, Node.js, Java, Git, WSL or Docker is needed for the desktop target.
+
+## Troubleshooting
+
+- If a second window fails to appear, check for an existing instance. See %LOCALAPPDATA%\PCB Studio\studio.log for startup errors.
+- If the library is missing, check that worker\libraries.sqlite and cad\share\kicad were extracted. If a tool is missing, re-extract the complete verified archive. Do not copy arbitrary DLLs into the installation.
+- A failed board read may indicate a newer KiCad format, missing outline or an unsupported object. Keep the original and check it with the corresponding KiCad version.
+- These instructions describe the intended desktop workflow. Check the Actions run and [status matrix](docs/STATUS.md) for test scope. Hosted runner checks cannot certify a clean consumer laptop or a physical PCB.
+
+## Developer fallback with WSL 2
+
+The remaining steps are for developing the HTTP version only.
 
 The launchers use **Debian 13 x86-64 under WSL** to keep KiCad and its system Python module matched. Windows Python and Windows KiCad are separate installations. Docker is optional. The batch files need a Windows checkout with a drive letter. Avoid OneDrive and network shares.
 

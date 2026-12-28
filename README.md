@@ -4,9 +4,13 @@ A local PCB workbench for small KiCad 9 designs. **Experimental MVP.** Use copie
 
 ![PCB Studio inspecting the routed indicator in Chromium](docs/workspace.png)
 
-## Start
+## Windows desktop
 
-See [Windows and WSL setup](WINDOWS.md) for prerequisites. On Debian 13 x86-64 with the same prerequisites, run these commands from the checkout.
+See [installation and troubleshooting](WINDOWS.md) for the native Windows x64 review build. The desktop uses private WebView2 messages and bundled engineering workers. No terminal or localhost URL is required. Read the [user guide](docs/USER_GUIDE.md) and [feature status](docs/STATUS.md) before fabrication.
+
+## Developer server
+
+See [developer setup](WINDOWS.md) for prerequisites. On Debian 13 x86-64 with the same prerequisites, run these commands from the checkout.
 
 ```sh
 bash scripts/setup.sh
@@ -34,4 +38,4 @@ Open http://127.0.0.1:8766 in a local browser. No account, Docker or external de
 
 The SVG and 3D views simplify outlines, pads, arcs, holes, zones and bodies. Use KiCad for exact geometry. The board-only DRC uses standalone defaults. Passing checks cannot guarantee electrical correctness or manufacturability. DIY single-sided mode routes **front** traces only inside KiCad's two-layer container. Inspect other graphics, pads and copper before printing. Use insulated jumpers for unresolved connections. Home double-sided boards need manual plating or soldered connections. Avoid home multilayer fabrication.
 
-Next work includes manufacturing rule profiles, custom outline editing, richer symbols and electrical checks, dense routing fixtures, component models and native Windows packaging. See [the additional routing-tested examples](examples/README.md) for pinouts, assumptions and hardware checks still needed.
+Next work includes manufacturing rule profiles, custom outline editing, richer symbols and electrical checks, dense routing fixtures, component models and clean-machine Windows qualification. See [the additional routing-tested examples](examples/README.md) for pinouts, assumptions and hardware checks still needed.
