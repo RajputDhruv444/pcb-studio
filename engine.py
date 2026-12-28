@@ -15,6 +15,10 @@ if os.name == "posix":
 mm = p.ToMM
 
 
+def track_width(t):
+    # KiCad 9 vias can have different pad diameters on different layers.
+    return t.GetWidth(t.GetLayer()) if isinstance(t, p.PCB_VIA) else t.GetWidth()
+
 def xy(v):
     return [mm(v.x), mm(v.y)]
 
@@ -131,7 +135,7 @@ def main(q):
                 t.GetLayer(),
                 tuple(xy(t.GetStart())),
                 tuple(xy(t.GetEnd())),
-                t.GetWidth(),
+                track_width(t),
             )
 
         old = set(map(trace, b.GetTracks()))
@@ -260,7 +264,7 @@ def main(q):
             dict(
                 a=xy(t.GetStart()),
                 z=xy(t.GetEnd()),
-                width=mm(t.GetWidth()),
+                width=mm(track_width(t)),
                 layer=t.GetLayerName(),
                 hole=mm(t.GetDrillValue()) if isinstance(t, p.PCB_VIA) else 0,
                 net=t.GetNetname(),

@@ -10,8 +10,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Verify official CAD runtimes
@@ -21,14 +21,24 @@ jobs:
         shell: pwsh
         run: |
           try { ./desktop/build.ps1 2>&1 | Tee-Object build.log }
-          catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split '`n') -join ' ') $((Get-Content build.log -Tail 12) -join ' ')"; exit 1 }
+          catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split "\r?\n") -join ' ') $((Get-Content build.log -Tail 12) -join ' ')"; exit 1 }
       - name: Check routing in isolated PATH
         shell: pwsh
         run: |
           $env:FREEROUTING__USER_DATA_PATH="$pwd/router-settings"
           python desktop/check.py bundle
+      - name: Collect dependency notices and upstream sources
+        shell: pwsh
+        run: ./desktop/notices.ps1
       - name: Test desktop, installer, upgrade, portable and uninstall
         shell: pwsh
         run: |
           try { ./desktop/run.ps1 }
-          catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split '`n') -join ' ') $((Get-Content "$env:LOCALAPPDATA/PCB Studio/studio.log" -Tail 8 -ErrorAction SilentlyContinue) -join ' ')"; exit 1 }
+          catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split "\r?\n") -join ' ') $((Get-Content "$env:LOCALAPPDATA/PCB Studio/studio.log" -Tail 8 -ErrorAction SilentlyContinue) -join ' ')"; exit 1 }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-Windows-x64-review
+          path: out/
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
