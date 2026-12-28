@@ -9,6 +9,7 @@ function save(name:string,data:string){
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function App(){
 const [b,set]=state<Board>(),[sel,pick]=state(''),[busy,status]=state(''),[err,error]=state(''),[light,theme]=state(false),[zoom,scale]=state(1),[hidden,hide]=state<string[]>([]),[filter,search]=state(''),[tab,open]=state('Inspect'),[name,title]=state('Signal bridge'),[pan,move]=state<Point>([0,0])
+const [last,before]=state<number>()
 const ctrl=React.useRef<AbortController|null>(null)
 async function load(board:string,action='inspect',options={}){
 status(action);error('');const c=new AbortController();ctrl.current=c
@@ -25,7 +26,7 @@ return <main className={light?'light':''}>
 <aside><h3>Copper layers</h3>{b?.layers.map(l=><button key={l} onClick={()=>hide(hidden.includes(l)?hidden.filter(i=>i!==l):[...hidden,l])}><span style={{color:color(l)}}>■</span> {l}<i/>{hidden.includes(l)?'Hidden':'Visible'}</button>)}
 <h3>Components · {b?.parts.length}</h3><input placeholder="Find reference or value" value={filter} onChange={e=>search(e.target.value)}/>
 {b?.parts.filter(p=>(p.ref+p.value).toLowerCase().includes(filter.toLowerCase())).map((p,i)=><button key={i} className={p===f?'active':''} onClick={()=>pick(p.ref)}>{p.ref}<i/>{p.value}</button>)}</aside>
-<section><nav>{['Inspect'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>open(t)}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
+<section><nav>{['Inspect','Route'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>open(t)}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
 <svg viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
 <rect x={x} y={y} width={w} height={h} fill="#103c38" stroke="#77b9a2" strokeWidth=".08"/>
 {b?.tracks.map((t,i)=>hidden.includes(t.layer)?null:<line key={i} x1={t.a[0]} y1={t.a[1]} x2={t.z[0]} y2={t.z[1]} stroke={color(t.layer)} strokeWidth={t.width} strokeLinecap="round"/>)}
@@ -35,7 +36,16 @@ return <main className={light?'light':''}>
 {busy&&<button className="busy" onClick={()=>ctrl.current?.abort()}>{busy} … Cancel</button>}
 {err&&<button className="error" onClick={()=>error('')}>{err} ×</button>}
 <footer>{w.toFixed(2)} × {h.toFixed(2)} mm<i/>{b?.tracks.length} tracks & vias · {b?.layers.length} layers</footer></section>
-<aside><h3>{f?f.ref+' · '+f.value:'Board inspection'}</h3>{f&&<article>{f.name}<p>{f.at.join(', ')} mm · {f.angle}°</p>{f.pads.map((a,i)=><p key={i}>Pin {a.num}　{a.net||'—'} · Ø {a.hole}</p>)}</article>}
+<aside>
+{tab==='Route'&&b&&<>
+<h3>Freerouting · local</h3>
+<form onSubmit={e=>{e.preventDefault();before(b.report.unconnected_items.length);load(b.board,'route',Object.fromEntries(new FormData(e.currentTarget)))}}>
+<select name="count" defaultValue={b.layers.length}>{[1,2,4,6,8].map(n=><option key={n} value={n}>{n===1?'Front only · no vias':n+' copper layers'}</option>)}</select>
+{Object.entries({width:.4,gap:.3,via:.8,hole:.4}).map(([k,v])=><div key={k}>{k} (mm)<input type="number" step=".05" name={k} defaultValue={v} required/></div>)}
+<button disabled={!!busy} className="primary">Route board</button></form>
+<p>Default class only. Save a copy first. Single-sided keeps KiCad’s two-layer container.</p>
+{last!=null&&<p>Open connections {last} → {b.report.unconnected_items.length}. {b.report.unconnected_items.length>0?'Consider insulated jumpers at dashed links.':''}</p>}</>}
+<h3>{f?f.ref+' · '+f.value:'Board inspection'}</h3>{f&&<article>{f.name}<p>{f.at.join(', ')} mm · {f.angle}°</p>{f.pads.map((a,i)=><p key={i}>Pin {a.num}　{a.net||'—'} · Ø {a.hole}</p>)}</article>}
 <button onClick={()=>b&&load(b.board)}>Run KiCad DRC</button><h3>Findings · {issues.length}</h3>{issues.map((v,i)=><article key={i}><b>{v.severity} · {v.description}</b>{v.items.map((a,j)=><p key={j}>{a.description}</p>)}</article>)}<button onClick={()=>save('drc.json',JSON.stringify(b?.report,null,2))}>↓ Download report</button><p>Board-only checks use KiCad defaults. Review electrical intent and fabrication limits separately.</p></aside>
 </main>}
 createRoot(document.getElementById('root')!).render(<App/>)
