@@ -1,0 +1,28 @@
+name: PCB Studio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  engineering:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 25
+    steps:
+      - name: Install Debian tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git chromium python3-venv kicad kicad-symbols kicad-templates kicad-footprints
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - shell: bash
+        run: |
+          bash scripts/setup.sh
+          source scripts/activate
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          .venv/bin/python -m pytest -q
+          bash scripts/start.sh &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8766/ >/dev/null
+          node tests/browser.mjs

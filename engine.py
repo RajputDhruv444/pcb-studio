@@ -1,81 +1,252 @@
-import json,subprocess,os
+import json, subprocess, os
 from pathlib import Path
 import pcbnew as p
-if os.name=='posix':
- import resource
- resource.setrlimit(resource.RLIMIT_FSIZE,(64000000,64000000))
- resource.setrlimit(resource.RLIMIT_CPU,(100,105))
-mm=p.ToMM
-def xy(v):return [mm(v.x),mm(v.y)]
+
+if os.name == "posix":
+    import resource
+
+    resource.setrlimit(resource.RLIMIT_DATA, (6 * 1024**3, 6 * 1024**3))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (64000000, 64000000))
+    resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
+mm = p.ToMM
+
+
+def xy(v):
+    return [mm(v.x), mm(v.y)]
+
+
 def run(*args):
- r=subprocess.run(args,capture_output=True,timeout=90)
- if r.returncode:raise ValueError((r.stderr+r.stdout).decode(errors='replace')[-500:] or 'Tool failed')
-def cli(*args):run('kicad-cli','pcb',*args,'board.kicad_pcb')
-file=Path('board.kicad_pcb')
+    r = subprocess.run(args, capture_output=True, timeout=90)
+    if r.returncode:
+        raise ValueError(
+            (r.stderr + r.stdout).decode(errors="replace")[-500:] or "Tool failed"
+        )
+
+
+def cli(*args):
+    run("kicad-cli", "pcb", *args, "board.kicad_pcb")
+
+
+file = Path("board.kicad_pcb")
+
+
 def main(q):
- raw=q['board']
- from design import blank,edit
- if q.get('action')=='new':
-  p.SaveBoard(str(file),blank(q));raw=file.read_text();q['action']='inspect'
- if not raw.lstrip().startswith('(kicad_pcb') or '\0' in raw:raise ValueError('Expected a KiCad PCB')
- file.write_text(raw,encoding='utf8')
- b=p.LoadBoard(str(file))
- if not b:raise ValueError('Invalid PCB')
- action=q.get('action','inspect')
- if action=='schematic':
-  from schematic import download
-  return download(b,run)
- if action=="pdf":
-  from art import print_sheet
-  import base64
-  print_sheet(b,q,cli,"sheet.pdf")
-  return dict(download=base64.b64encode(Path("sheet.pdf").read_bytes()).decode())
- if action=='edit':
-  edit(b,q)
-  if b.GetAreaCount() and not p.ZONE_FILLER(b).Fill(b.Zones()):raise ValueError('Could not refill zones')
-  if not p.SaveBoard(str(file),b):raise ValueError('Save failed')
-  raw=file.read_text();action='inspect'
- if action=='route':
-  if b.GetAreaCount():raise ValueError('Route before adding planes or keepouts. DSN region preservation not verified.')
-  count=int(q.get('count') or b.GetCopperLayerCount())
-  if count not in [1,2,4,6,8]:raise ValueError('Invalid copper stack')
-  if max(2,count)!=b.GetCopperLayerCount():
-   if b.GetTracks() or b.GetAreaCount() or b.GetCopperLayerCount()!=2:raise ValueError('Change stack only on unrouted two-layer boards without zones')
-   b.SetCopperLayerCount(max(2,count))
-  if count==1 and b.GetAreaCount():raise ValueError('Review copper zones before single-sided routing')
-  nc=b.GetDesignSettings().m_NetSettings.GetDefaultNetclass()
-  width,gap,via,hole=[float(q.get(k,v)) for k,v in [('width',.4),('gap',.3),('via',.8),('hole',.4)]]
-  if not (.15<=width<=4 and .15<=gap<=3 and .2<=hole<=via-.25 and via<=4):raise ValueError('Check width, gap or via annulus')
-  nc.SetTrackWidth(p.FromMM(width));nc.SetClearance(p.FromMM(gap));nc.SetViaDiameter(p.FromMM(via));nc.SetViaDrill(p.FromMM(hole))
-  b.SynchronizeNetsAndNetClasses(True)
-  def trace(t):return (t.GetNetname(),t.GetLayer(),tuple(xy(t.GetStart())),tuple(xy(t.GetEnd())),t.GetWidth())
-  old=set(map(trace,b.GetTracks()))
-  if not p.ExportSpecctraDSN(b,'board.dsn'):raise ValueError('DSN export failed')
-  dsn=Path('board.dsn')
-  if count==1:
-   import re
-   s,n=re.subn(r'(\(layer B\.Cu\s+\(type )signal',r'\1power',dsn.read_text())
-   if n!=1:raise ValueError('Cannot restrict stack')
-   dsn.write_text(s)
-  run('freerouting','-de','board.dsn','-do','board.ses','--router.autorouter.max_passes=20','--router.max_threads=1')
-  if not p.ImportSpecctraSES(b,'board.ses'):raise ValueError('Session import failed')
-  if not old.issubset(set(map(trace,b.GetTracks()))):raise ValueError('Router changed existing traces. Result discarded.')
-  if count==1 and any(isinstance(t,p.PCB_VIA) or t.GetLayer()!=p.F_Cu for t in b.GetTracks()):raise ValueError('Back trace or via rejected. Try a jumper.')
-  if not p.SaveBoard(str(file),b):raise ValueError('Save failed')
-  raw=file.read_text()
-  b=p.LoadBoard(str(file))
- elif action not in ('inspect','package'):raise ValueError('Unknown operation')
- cli('drc','--format','json','-o','report.json')
- report=json.loads(Path('report.json').read_bytes())
- if action=='package':
-  from manufacture import package
-  return package(b,report,cli,run)
- box=b.GetBoardEdgesBoundingBox()
- if box.GetWidth()<=0:raise ValueError('Missing board outline')
- def part(f):
-  return dict(ref=f.GetReference(),value=f.GetValue(),at=xy(f.GetPosition()),angle=f.GetOrientationDegrees(),locked=f.IsLocked(),name=f.GetFPID().GetLibItemName().__str__(),pads=[dict(at=xy(a.GetPosition()),size=xy(a.GetSize()),hole=mm(a.GetDrillSize().x),num=a.GetNumber(),net=a.GetNetname(),angle=a.GetOrientationDegrees(),layer='both' if a.IsOnLayer(p.F_Cu) and a.IsOnLayer(p.B_Cu) else 'F.Cu' if a.IsOnLayer(p.F_Cu) else 'B.Cu') for a in f.Pads()])
- return dict(zones=[dict(layer=z.GetLayerName(),rule=z.GetIsRuleArea(),box=xy(z.GetBoundingBox().GetOrigin())+xy(z.GetBoundingBox().GetSize())) for z in b.Zones()],thickness=mm(b.GetDesignSettings().GetBoardThickness()),board=raw,report=report,box=xy(box.GetOrigin())+xy(box.GetSize()),parts=[part(f) for f in b.GetFootprints()],layers=[b.GetLayerName(i) for i in [p.F_Cu,*[getattr(p,'In%d_Cu'%i) for i in range(1,b.GetCopperLayerCount()-1)],p.B_Cu]],tracks=[dict(a=xy(t.GetStart()),z=xy(t.GetEnd()),width=mm(t.GetWidth()),layer=t.GetLayerName(),hole=mm(t.GetDrillValue()) if isinstance(t,p.PCB_VIA) else 0,net=t.GetNetname()) for t in b.GetTracks()])
-if __name__=='__main__':
- try:result=main(json.loads(Path('input.json').read_bytes()))
- except Exception as e:result=dict(error=str(e)[:600])
- Path('result.json').write_text(json.dumps(result))
+    raw = q["board"]
+    from design import blank, edit
+
+    if q.get("action") == "new":
+        p.SaveBoard(str(file), blank(q))
+        raw = file.read_text()
+        q["action"] = "inspect"
+    if not raw.lstrip().startswith("(kicad_pcb") or "\0" in raw:
+        raise ValueError("Expected a KiCad PCB")
+    file.write_text(raw, encoding="utf8")
+    b = p.LoadBoard(str(file))
+    if not b:
+        raise ValueError("Invalid PCB")
+    action = q.get("action", "inspect")
+    if action == "schematic":
+        from schematic import download
+
+        return download(b, run)
+    if action == "pdf":
+        from art import print_sheet
+        import base64
+
+        print_sheet(b, q, cli, "sheet.pdf")
+        return dict(download=base64.b64encode(Path("sheet.pdf").read_bytes()).decode())
+    if action in ("edit", "route"):
+        import re
+
+        if re.search(
+            r"\((?:embedded_files|group|generated|image|target|dimension|arc)\s", raw
+        ):
+            raise ValueError(
+                "Complex board objects detected. Edit this file in KiCad to preserve them."
+            )
+    if action == "edit":
+        edit(b, q)
+        if b.GetAreaCount() and not p.ZONE_FILLER(b).Fill(b.Zones()):
+            raise ValueError("Could not refill zones")
+        if not p.SaveBoard(str(file), b):
+            raise ValueError("Save failed")
+        raw = file.read_text()
+        action = "inspect"
+    if action == "route":
+        if b.GetAreaCount():
+            raise ValueError(
+                "Route before adding planes or keepouts. DSN region preservation not verified."
+            )
+        count = int(q.get("count") or b.GetCopperLayerCount())
+        if count not in [1, 2, 4, 6, 8]:
+            raise ValueError("Invalid copper stack")
+        if max(2, count) != b.GetCopperLayerCount():
+            if b.GetTracks() or b.GetAreaCount() or b.GetCopperLayerCount() != 2:
+                raise ValueError(
+                    "Change stack only on unrouted two-layer boards without zones"
+                )
+            b.SetCopperLayerCount(max(2, count))
+        if count == 1 and b.GetAreaCount():
+            raise ValueError("Review copper zones before single-sided routing")
+        nc = b.GetDesignSettings().m_NetSettings.GetDefaultNetclass()
+        width, gap, via, hole = [
+            float(q.get(k, v))
+            for k, v in [("width", 0.4), ("gap", 0.3), ("via", 0.8), ("hole", 0.4)]
+        ]
+        if not (
+            0.15 <= width <= 4
+            and 0.15 <= gap <= 3
+            and 0.2 <= hole <= via - 0.25
+            and via <= 4
+        ):
+            raise ValueError("Check width, gap or via annulus")
+        nc.SetTrackWidth(p.FromMM(width))
+        nc.SetClearance(p.FromMM(gap))
+        nc.SetViaDiameter(p.FromMM(via))
+        nc.SetViaDrill(p.FromMM(hole))
+        b.SynchronizeNetsAndNetClasses(True)
+
+        def trace(t):
+            return (
+                t.GetNetname(),
+                t.GetLayer(),
+                tuple(xy(t.GetStart())),
+                tuple(xy(t.GetEnd())),
+                t.GetWidth(),
+            )
+
+        old = set(map(trace, b.GetTracks()))
+        if not p.ExportSpecctraDSN(b, "board.dsn"):
+            raise ValueError("DSN export failed")
+        dsn = Path("board.dsn")
+        if count == 1:
+            import re
+
+            s, n = re.subn(
+                r"(\(layer B\.Cu\s+\(type )signal", r"\1power", dsn.read_text()
+            )
+            if n != 1:
+                raise ValueError("Cannot restrict stack")
+            dsn.write_text(s)
+        run(
+            "freerouting",
+            "-Xmx1g",
+            "-de",
+            "board.dsn",
+            "-do",
+            "board.ses",
+            "--router.autorouter.max_passes=20",
+            "--router.max_threads=1",
+        )
+        if not p.ImportSpecctraSES(b, "board.ses"):
+            raise ValueError("Session import failed")
+        if not old.issubset(set(map(trace, b.GetTracks()))):
+            raise ValueError("Router changed existing traces. Result discarded.")
+        if count == 1 and any(
+            isinstance(t, p.PCB_VIA) or t.GetLayer() != p.F_Cu for t in b.GetTracks()
+        ):
+            raise ValueError("Back trace or via rejected. Try a jumper.")
+        if not p.SaveBoard(str(file), b):
+            raise ValueError("Save failed")
+        raw = file.read_text()
+        b = p.LoadBoard(str(file))
+    elif action not in ("inspect", "package"):
+        raise ValueError("Unknown operation")
+    cli("drc", "--format", "json", "-o", "report.json")
+    report = json.loads(Path("report.json").read_bytes())
+    if action == "package":
+        from manufacture import package
+
+        return package(b, report, cli, run)
+    box = b.GetBoardEdgesBoundingBox()
+    if box.GetWidth() <= 0:
+        raise ValueError("Missing board outline")
+
+    def silk(f):
+        for g in f.GraphicalItems():
+            if not isinstance(g, p.PCB_SHAPE) or g.GetLayer() != p.F_SilkS:
+                continue
+            x, y = xy(g.GetStart())
+            u, v = xy(g.GetEnd())
+            if g.GetShape() == p.SHAPE_T_SEGMENT:
+                yield f"M{x} {y}L{u} {v}"
+            elif g.GetShape() == p.SHAPE_T_CIRCLE:
+                a, c = xy(g.GetCenter())
+                r = mm(g.GetRadius())
+                yield f"M{a - r} {c}a{r} {r} 0 1 0 {2 * r} 0a{r} {r} 0 1 0 {-2 * r} 0"
+            elif g.GetShape() == p.SHAPE_T_RECT:
+                yield f"M{x} {y}H{u}V{v}H{x}Z"
+
+    def part(f):
+        return dict(
+            silk=" ".join(silk(f)),
+            ref=f.GetReference(),
+            value=f.GetValue(),
+            at=xy(f.GetPosition()),
+            angle=f.GetOrientationDegrees(),
+            locked=f.IsLocked(),
+            name=f.GetFPID().GetLibItemName().__str__(),
+            pads=[
+                dict(
+                    at=xy(a.GetPosition()),
+                    size=xy(a.GetSize()),
+                    hole=mm(a.GetDrillSize().x),
+                    num=a.GetNumber(),
+                    net=a.GetNetname(),
+                    angle=a.GetOrientationDegrees(),
+                    layer="both"
+                    if a.IsOnLayer(p.F_Cu) and a.IsOnLayer(p.B_Cu)
+                    else "F.Cu"
+                    if a.IsOnLayer(p.F_Cu)
+                    else "B.Cu",
+                )
+                for a in f.Pads()
+            ],
+        )
+
+    return dict(
+        zones=[
+            dict(
+                layer=z.GetLayerName(),
+                rule=z.GetIsRuleArea(),
+                box=xy(z.GetBoundingBox().GetOrigin())
+                + xy(z.GetBoundingBox().GetSize()),
+            )
+            for z in b.Zones()
+        ],
+        thickness=mm(b.GetDesignSettings().GetBoardThickness()),
+        board=raw,
+        report=report,
+        box=xy(box.GetOrigin()) + xy(box.GetSize()),
+        parts=[part(f) for f in b.GetFootprints()],
+        layers=[
+            b.GetLayerName(i)
+            for i in [
+                p.F_Cu,
+                *[
+                    getattr(p, "In%d_Cu" % i)
+                    for i in range(1, b.GetCopperLayerCount() - 1)
+                ],
+                p.B_Cu,
+            ]
+        ],
+        tracks=[
+            dict(
+                a=xy(t.GetStart()),
+                z=xy(t.GetEnd()),
+                width=mm(t.GetWidth()),
+                layer=t.GetLayerName(),
+                hole=mm(t.GetDrillValue()) if isinstance(t, p.PCB_VIA) else 0,
+                net=t.GetNetname(),
+            )
+            for t in b.GetTracks()
+        ],
+    )
+
+
+if __name__ == "__main__":
+    try:
+        result = main(json.loads(Path("input.json").read_bytes()))
+    except Exception as e:
+        result = dict(error=str(e)[:600])
+    Path("result.json").write_text(json.dumps(result))
