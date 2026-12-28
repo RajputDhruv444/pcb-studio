@@ -120,14 +120,19 @@ def main(q):
             raise ValueError("DSN export failed")
         dsn = Path("board.dsn")
         if count == 1:
-            import re
-
-            s, n = re.subn(
-                r"(\(layer B\.Cu\s+\(type )signal", r"\1power", dsn.read_text()
+            # Layer type alone is insufficient for through-hole endpoints.
+            # KiCad DSN uses micrometres with an inverted Y axis.
+            box = b.GetBoardEdgesBoundingBox()
+            left, right = box.GetLeft() // 1000 - 1000, box.GetRight() // 1000 + 1000
+            low, high = -box.GetBottom() // 1000 - 1000, -box.GetTop() // 1000 + 1000
+            s = dsn.read_text()
+            marker = "    (boundary"
+            if "(unit um)" not in s or "(layer B.Cu" not in s or marker not in s:
+                raise ValueError("Cannot restrict this DSN stack")
+            region = (
+                f'    (keepout "studio_back" (rect B.Cu {left} {low} {right} {high}))\n'
             )
-            if n != 1:
-                raise ValueError("Cannot restrict stack")
-            dsn.write_text(s)
+            dsn.write_text(s.replace(marker, region + marker, 1))
         run(
             "freerouting",
             "-Xmx1g",

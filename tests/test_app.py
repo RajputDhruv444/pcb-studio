@@ -219,3 +219,11 @@ def test_examples(project):
         "report"
     ]["unconnected_items"]
     assert not problems, problems
+
+
+def test_through_hole_single_side():
+    d = call(led, action="route", count=1)
+    assert d["tracks"] and all(
+        t["layer"] == "F.Cu" and not t["hole"] for t in d["tracks"]
+    )
+    assert not d["report"]["violations"] and not d["report"]["unconnected_items"]
