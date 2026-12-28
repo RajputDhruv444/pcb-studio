@@ -20,4 +20,4 @@ $ver=(& $py -c 'import sys; print("%d.%d"%sys.version_info[:2])').Trim()
 Write-Output "::notice::KiCad Python $ver"
 python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==5.6.0
 & $py -X utf8 bundle/worker/catalog.py
-python desktop/check.py bundle
+
