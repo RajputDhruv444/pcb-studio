@@ -202,3 +202,20 @@ def test_clearance():
         width=0.4,
     )
     assert any(v["type"] == "clearance" for v in d["report"]["violations"])
+
+
+@pytest.mark.parametrize(
+    "project", ["flasher", "regulator", "driver", "breakout", "stereo"]
+)
+def test_examples(project):
+    d = call(
+        (root / "examples" / f"{project}.kicad_pcb").read_text(),
+        action="route",
+        width=0.25,
+        gap=0.2,
+    )
+    assert d["tracks"]
+    problems = [i for i in d["report"]["violations"] if i["severity"] == "error"] + d[
+        "report"
+    ]["unconnected_items"]
+    assert not problems, problems

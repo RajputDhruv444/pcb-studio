@@ -49,6 +49,13 @@ function save(name: string, data: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+const studies: Record<string, string> = {
+  flasher: "555 LED flasher",
+  regulator: "5 V regulator",
+  driver: "Relay coil driver",
+  breakout: "ATtiny85 breakout",
+  stereo: "Stereo MEMS carrier",
+};
 function App() {
   const [b, set] = state<Board>(),
     [sel, pick] = state(""),
@@ -239,12 +246,34 @@ function App() {
             key={k}
             onClick={async () => {
               title(k);
+              open("Inspect");
+              before(undefined);
               load(await (await fetch("/examples/" + k + ".kicad_pcb")).text());
             }}
           >
             {k === "indicator" ? "LED indicator" : "Signal bridge"}
           </button>
         ))}
+        <select
+          aria-label="More example boards"
+          value=""
+          onChange={async (e) => {
+            const k = e.target.value;
+            if (k in studies) {
+              title(studies[k]);
+              open("Inspect");
+              before(undefined);
+              load(await (await fetch("/examples/" + k + ".kicad_pcb")).text());
+            }
+          }}
+        >
+          <option value="">More examples…</option>
+          {Object.entries(studies).map(([k, v]) => (
+            <option value={k} key={k}>
+              {v}
+            </option>
+          ))}
+        </select>
         <button disabled={!past.current.length} onClick={() => rewind()}>
           ↶ Undo
         </button>
@@ -702,8 +731,8 @@ function App() {
                 ))}
               </select>
               {Object.entries({
-                width: 0.4,
-                gap: 0.3,
+                width: Object.values(studies).includes(name) ? 0.25 : 0.4,
+                gap: Object.values(studies).includes(name) ? 0.2 : 0.3,
                 via: 0.8,
                 hole: 0.4,
               }).map(([k, v]) => (

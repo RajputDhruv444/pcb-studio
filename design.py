@@ -9,6 +9,11 @@ library = {
     "Diode": "Diode_THT/D_DO-35_SOD27_P10.16mm_Horizontal",
     "LED": "LED_THT/LED_D5.0mm",
     "TO92": "Package_TO_SOT_THT/TO-92_Inline",
+    "TO220": "Package_TO_SOT_THT/TO-220-3_Vertical",
+    **{
+        f"Header{n}": f"Connector_PinHeader_2.54mm/PinHeader_1x0{n}_P2.54mm_Vertical"
+        for n in range(3, 7)
+    },
     "DIP8": "Package_DIP/DIP-8_W7.62mm",
     "Switch": "Button_Switch_THT/SW_PUSH_6mm",
     "Header": "Connector_PinHeader_2.54mm/PinHeader_1x02_P2.54mm_Vertical",
