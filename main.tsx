@@ -4,7 +4,7 @@ import './style.css'
 type Point=[number,number]
 type Part={ref:string,value:string,at:Point,angle:number,name:string,locked:boolean,pads:{at:Point,size:Point,num:string,net:string,hole:number,layer:string,angle:number}[]}
 type Issue={description:string,severity:string,items:{pos:{x:number,y:number},description:string}[]}
-type Board={board:string,box:number[],layers:string[],parts:Part[],tracks:{a:Point,z:Point,width:number,hole:number,net:string,layer:string}[],report:{unconnected_items:Issue[],violations:Issue[]}}
+type Board={thickness:number,board:string,box:number[],layers:string[],parts:Part[],tracks:{a:Point,z:Point,width:number,hole:number,net:string,layer:string}[],report:{unconnected_items:Issue[],violations:Issue[]}}
 function save(name:string,data:string){
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function App(){
@@ -34,7 +34,7 @@ status(action);error('');const c=new AbortController();ctrl.current=c
 try{
 const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,action,...options}),signal:c.signal})
 const d=await r.json();if(!r.ok||d.error)throw Error(d.error||d.detail||'Request failed')
-if(d.download){const a=document.createElement('a');a.href='data:application/pdf;base64,'+d.download;a.download='artwork.pdf';a.click();return}
+if(d.download){const a=document.createElement('a');a.href='data:application/octet-stream;base64,'+d.download;a.download=action==='package'?'fabrication.zip':'artwork.pdf';a.click();return}
 if(b&&b.board!==d.board&&!("history" in options)){past.current=[...past.current.slice(-14),b.board];future.current=[]}
 set(d);try{localStorage.setItem("pcb.v1",d.board)}catch{error("Local recovery storage full. Save PCB.")}
 }catch(e){error(String(e))}finally{status('')}}
@@ -50,17 +50,18 @@ return <main className={light?'light':''}>
 <h3>Copper layers</h3>{b?.layers.map(l=><button key={l} onClick={()=>hide(hidden.includes(l)?hidden.filter(i=>i!==l):[...hidden,l])}><span style={{color:color(l)}}>■</span> {l}<i/>{hidden.includes(l)?'Hidden':'Visible'}</button>)}
 <h3>Components · {b?.parts.length}</h3><input placeholder="Find reference or value" value={filter} onChange={e=>search(e.target.value)}/>
 {b?.parts.filter(p=>(p.ref+p.value).toLowerCase().includes(filter.toLowerCase())).map((p,i)=><button key={i} className={p===f?'active':''} onClick={()=>pick(p.ref)}>{p.ref}<i/>{p.value}</button>)}</aside>
-<section><nav>{['Inspect','Circuit','Edit','Route','Print'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>{open(t);tool("select");begin(undefined)}}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
-<svg onClick={e=>{if(tab==="Edit"&&grid>0){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());act([Math.round(p.x/grid)*grid,Math.round(p.y/grid)*grid])}}} viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons&&op==="select"){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
+<section><nav>{['Inspect','Circuit','Edit','Route','Print','3D','Calc'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>{open(t);tool("select");begin(undefined)}}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
+{tab==='3D'&&b?<Preview b={b}/>:<svg onClick={e=>{if(tab==="Edit"&&grid>0){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());act([Math.round(p.x/grid)*grid,Math.round(p.y/grid)*grid])}}} viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons&&op==="select"){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
 <rect x={x} y={y} width={w} height={h} fill="#103c38" stroke="#77b9a2" strokeWidth=".08"/>
 {b?.tracks.map((t,i)=>hidden.includes(t.layer)?null:<line key={i} x1={t.a[0]} y1={t.a[1]} x2={t.z[0]} y2={t.z[1]} stroke={color(t.layer)} strokeWidth={t.width} strokeLinecap="round"/>)}
 {b?.report.unconnected_items.map(({items:[a,z]},i)=>z&&<line key={i} x1={a.pos.x} y1={a.pos.y} x2={z.pos.x} y2={z.pos.y} stroke="#88dcec" strokeWidth=".08" strokeDasharray=".4 .25"/>)}
 {b?.parts.map((p,i)=><g key={i} onPointerDown={()=>pick(p.ref)} style={{cursor:'pointer'}}>{p.pads.map(({at:[a,c],size:[u,v],hole,angle,net,layer},j)=>hidden.includes(layer)?null:<g key={j} transform={`translate(${a} ${c}) rotate(${-angle})`}><title>{p.ref} · {net}</title><rect x={-u/2} y={-v/2} width={u} height={v} rx={hole?u/2:.15} fill={f===p?'white':'#efbf70'}/><circle r={hole/2} fill="#101822"/></g>)}<text x={p.at[0]} y={p.at[1]-1.6} fontSize="1" textAnchor="middle" fill={p===f?'#60ffdd':'#fff'}>{p.ref}</text></g>)}
-{issues.flatMap(v=>v.items.map(a=>a.pos)).map((a,i)=>a&&<circle key={i} cx={a.x} cy={a.y} r="1" stroke="#ff765a" strokeWidth=".09" fill="none" pointerEvents="none"/>)}</svg>
+{issues.flatMap(v=>v.items.map(a=>a.pos)).map((a,i)=>a&&<circle key={i} cx={a.x} cy={a.y} r="1" stroke="#ff765a" strokeWidth=".09" fill="none" pointerEvents="none"/>)}</svg>}
 {busy&&<button className="busy" onClick={()=>ctrl.current?.abort()}>{busy} … Cancel</button>}
 {err&&<button className="error" onClick={()=>error('')}>{err} ×</button>}
 <footer>{w.toFixed(2)} × {h.toFixed(2)} mm<i/>{b?.tracks.length} tracks & vias · {b?.layers.length} layers</footer></section>
 <aside>
+{tab==='Calc'&&<Calc/>}
 {tab==='Edit'&&<>
 <h3>Layout · mm</h3>
 <select value={op} onChange={e=>{tool(e.target.value);begin(undefined)}}>{['select','add','move','track','via','measure'].map(v=><option key={v}>{v}</option>)}</select>
@@ -77,6 +78,7 @@ Grid<input type="number" min=".1" step=".1" value={grid} onChange={e=>snap(+e.ta
 <button onClick={()=>save('nets.json',JSON.stringify(pins,null,2))}>↓ Netlist</button>
 {Array.from(new Set(pins.map(a=>a.net))).map(n=><article key={n}>{n||'Unassigned'}<p>{pins.filter(a=>a.net===n).map(a=>a.ref+'.'+a.pin).join(' — ')}</p></article>)}</>}
 {tab==='Print'&&b&&<>
+<button onClick={()=>load(b.board,'package')}>↓ Fabrication ZIP</button>
 <h3>DIY · actual size</h3><form onSubmit={e=>{e.preventDefault();load(b.board,'pdf',Object.fromEntries(new FormData(e.currentTarget)))}}>
 <select name="layer">{['F.Cu','B.Cu','drill','F.Silkscreen'].map(l=><option key={l}>{l}</option>)}</select>
 <select name="paper"><option>A4</option><option>A3</option><option>Letter</option></select>
@@ -96,3 +98,42 @@ Copies<input type="number" min="1" max="64" defaultValue="1" name="copies"/>
 <button onClick={()=>b&&load(b.board)}>Run KiCad DRC</button><h3>Findings · {issues.length}</h3>{issues.map((v,i)=><article key={i}><b>{v.severity} · {v.description}</b>{v.items.map((a,j)=><p key={j}>{a.description}</p>)}</article>)}<button onClick={()=>save('drc.json',JSON.stringify(b?.report,null,2))}>↓ Download report</button><p>Board-only checks use KiCad defaults. Review electrical intent and fabrication limits separately.</p></aside>
 </main>}
 createRoot(document.getElementById('root')!).render(<App/>)
+function Calc(){
+const [v,update]=state<Record<string,number>>({'Supply V':5,'LED Vf':2,'Current A':.01,'R1 Ω':470,'R2 Ω':1000,'Length mm':100,'Width mm':.4,'Copper µm':35,'Rise °C':10,'Drill mm':.4,'Ring mm':.2})
+const [s,f,i,a,b,l,w,t,dt,d,r]=Object.values(v)
+const R=.01724*l/(w*t)
+return <><h3>Engineering estimates</h3>{Object.entries(v).map(([k,n])=><div key={k}>{k}<input type="number" step="any" value={n} onChange={e=>update({...v,[k]:+e.target.value})}/></div>)}
+{Object.values(v).some(n=>n<=0)?'All inputs must be positive':Object.entries({'Ohm · V/R1 (A)':s/a,'LED series Ω':(s-f)/i,'Divider V':s*b/(a+b),'Copper Ω':R,'Drop V':R*i,'IPC-2221 external A':.048*dt**.44*(w*t*1000/25.4**2)**.725,'Via pad Ø mm':d+2*r}).map(([k,n])=><p key={k}>{k}　<strong>{n>0?n.toPrecision(4):'Check voltage'}</strong></p>)}<p>20 °C copper, unloaded divider. Estimates only.</p></>}
+function Preview({b}:{b:Board}){
+const el=React.useRef<HTMLDivElement>(null)
+const [bottom,turn]=state(false),[failed,fail]=state(false)
+useEffect(()=>{
+const host=el.current!
+let cleanup=()=>{},gone=false
+Promise.all([import('three'),import('three/examples/jsm/controls/OrbitControls.js')]).then(([T,{OrbitControls}])=>{
+if(gone)return
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.1,5000),renderer=new T.WebGLRenderer({antialias:true})
+host.appendChild(renderer.domElement);renderer.setClearColor('#0b121c')
+const controls=new OrbitControls(camera,renderer.domElement)
+const [x,y,w,h]=b.box,th=b.thickness
+function box(X:number,Y:number,Z:number,W:number,H:number,D:number,color:string){
+const mesh=new T.Mesh(new T.BoxGeometry(W,H,D),new T.MeshStandardMaterial({color}))
+mesh.position.set(X-x-w/2,y+h/2-Y,Z);scene.add(mesh);return mesh}
+box(x+w/2,y+h/2,0,w,h,th,'#186153')
+for(const p of b.parts){
+for(const a of p.pads)for(const side of [1,-1])if(a.layer==='both'||a.layer===(side===1?'F.Cu':'B.Cu'))box(...a.at,side*th/2,...a.size,.1,'#ffd577').rotation.z=a.angle*Math.PI/180
+box(...p.at,th/2+1.7,2,2,3,'#495465')}
+for(const {a,z,layer,width} of b.tracks){
+if(!['F.Cu','B.Cu'].includes(layer))continue
+box((a[0]+z[0])/2,(a[1]+z[1])/2,(layer==='F.Cu'?1:-1)*th/2,Math.hypot(z[0]-a[0],z[1]-a[1]),width,.05,'#ef9b53').rotation.z=Math.atan2(a[1]-z[1],z[0]-a[0])}
+scene.add(new T.AmbientLight(0xffffff,1.8))
+const light=new T.DirectionalLight(0xffffff,2);light.position.set(5,12,20);scene.add(light)
+camera.position.set(0,0,Math.max(w,h)*2*(bottom?-1:1));controls.update()
+function render(){renderer.render(scene,camera)}
+const ro=new ResizeObserver(()=>{camera.aspect=host.clientWidth/host.clientHeight;camera.updateProjectionMatrix();renderer.setSize(host.clientWidth,host.clientHeight);render()})
+ro.observe(host);controls.addEventListener('change',render)
+cleanup=()=>{ro.disconnect();controls.dispose();scene.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();m.material.dispose()}});renderer.dispose();renderer.domElement.remove()}
+}).catch(()=>fail(true))
+return()=>{gone=true;cleanup()}
+},[b,bottom])
+return <div style={{position:'relative',minHeight:0}}><div ref={el} style={{position:'absolute',inset:0,overflow:'hidden'}}/><button style={{position:'absolute',left:12,top:12}} onClick={()=>turn(!bottom)}>{failed?'WebGL unavailable':(bottom?'Top':'Bottom')+' view · approximate bodies and outline'}</button></div>}

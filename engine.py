@@ -59,14 +59,17 @@ def main(q):
   if not p.SaveBoard(str(file),b):raise ValueError('Save failed')
   raw=file.read_text()
   b=p.LoadBoard(str(file))
- elif action!='inspect':raise ValueError('Unknown operation')
+ elif action not in ('inspect','package'):raise ValueError('Unknown operation')
  cli('drc','--format','json','-o','report.json')
  report=json.loads(Path('report.json').read_bytes())
+ if action=='package':
+  from manufacture import package
+  return package(b,report,cli)
  box=b.GetBoardEdgesBoundingBox()
  if box.GetWidth()<=0:raise ValueError('Missing board outline')
  def part(f):
   return dict(ref=f.GetReference(),value=f.GetValue(),at=xy(f.GetPosition()),angle=f.GetOrientationDegrees(),locked=f.IsLocked(),name=f.GetFPID().GetLibItemName().__str__(),pads=[dict(at=xy(a.GetPosition()),size=xy(a.GetSize()),hole=mm(a.GetDrillSize().x),num=a.GetNumber(),net=a.GetNetname(),angle=a.GetOrientationDegrees(),layer='both' if a.IsOnLayer(p.F_Cu) and a.IsOnLayer(p.B_Cu) else 'F.Cu' if a.IsOnLayer(p.F_Cu) else 'B.Cu') for a in f.Pads()])
- return dict(board=raw,report=report,box=xy(box.GetOrigin())+xy(box.GetSize()),parts=[part(f) for f in b.GetFootprints()],layers=[b.GetLayerName(i) for i in [p.F_Cu,*[getattr(p,'In%d_Cu'%i) for i in range(1,b.GetCopperLayerCount()-1)],p.B_Cu]],tracks=[dict(a=xy(t.GetStart()),z=xy(t.GetEnd()),width=mm(t.GetWidth()),layer=t.GetLayerName(),hole=mm(t.GetDrillValue()) if isinstance(t,p.PCB_VIA) else 0,net=t.GetNetname()) for t in b.GetTracks()])
+ return dict(thickness=mm(b.GetDesignSettings().GetBoardThickness()),board=raw,report=report,box=xy(box.GetOrigin())+xy(box.GetSize()),parts=[part(f) for f in b.GetFootprints()],layers=[b.GetLayerName(i) for i in [p.F_Cu,*[getattr(p,'In%d_Cu'%i) for i in range(1,b.GetCopperLayerCount()-1)],p.B_Cu]],tracks=[dict(a=xy(t.GetStart()),z=xy(t.GetEnd()),width=mm(t.GetWidth()),layer=t.GetLayerName(),hole=mm(t.GetDrillValue()) if isinstance(t,p.PCB_VIA) else 0,net=t.GetNetname()) for t in b.GetTracks()])
 if __name__=='__main__':
  try:result=main(json.loads(Path('input.json').read_bytes()))
  except Exception as e:result=dict(error=str(e)[:600])

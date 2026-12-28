@@ -48,3 +48,12 @@ def test_create():
  d=call(d['board'],action='edit',op='add',kind='Resistor',ref='R1',value='100',at=[30,30])
  d=call(d['board'],action='edit',op='pin',ref='R1',pin='1',net='GND')
  assert any(a['net']=='GND' for a in d['parts'][0]['pads'])
+def test_package():
+ import io,base64,zipfile
+ assert 'error' in client.post('/api',json=dict(board=led,action='package')).json()
+ d=call(led,action='route')
+ r=client.post('/api',json=dict(board=d['board'],action='package')).json()
+ assert 'download' in r,r
+ with zipfile.ZipFile(io.BytesIO(base64.b64decode(r['download']))) as z:
+  for ext in ['.gtl','.gbl','.drl','positions.csv','drill.pdf','bom.csv']:
+   assert any(n.endswith(ext) and z.read(n) for n in z.namelist())
