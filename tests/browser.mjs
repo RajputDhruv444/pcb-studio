@@ -39,6 +39,17 @@ try {
   await click("Simulate");
   await page.getByText("Probe · 241 samples").waitFor();
   await page.screenshot({ path: "docs/lab.png" });
+  await click("BOM");
+  await page.getByLabel("price").first().fill("1.25");
+  await page.getByText(/priced subtotal [12]\.\d+/).waitFor();
+  await page.locator("summary").click();
+  page.once("dialog", (d) => d.accept("Monitor baseline"));
+  await click("Save revision");
+  await page.getByText("Monitor baseline", { exact: false }).first().waitFor();
+  await click("Signal bridge");
+  await page.getByText("Findings · 1").waitFor();
+  await click("Restore");
+  await page.getByText("Components · 4").waitFor();
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

@@ -1,3 +1,4 @@
+import { Projects, Materials } from "./Projects";
 import { Lab } from "./Lab";
 import { Library } from "./Library";
 import { request } from "./bridge";
@@ -66,7 +67,7 @@ function App() {
     [sel, pick] = state(""),
     [busy, status] = state(""),
     [err, error] = state(""),
-    [light, theme] = state(false),
+    [light, theme] = state(localStorage.getItem("theme") === "light"),
     [zoom, scale] = state(1),
     [hidden, hide] = state<string[]>([]),
     [filter, search] = state(""),
@@ -200,12 +201,32 @@ function App() {
   const color = (l: string) =>
     l === "F.Cu" ? "#ff8062" : l === "B.Cu" ? "#56abff" : "#b596ff";
   return (
-    <main className={light ? "light" : ""}>
+    <main
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={async (e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files[0];
+        if (file?.name.endsWith(".kicad_pcb") && file.size < 5000000) {
+          title(file.name);
+          load(await file.text());
+          scale(1);
+          move([0, 0]);
+        } else error("Drop a KiCad board under 5 MB");
+      }}
+      className={light ? "light" : ""}
+    >
       <header>
-        <strong>◈　PCB Studio</strong>
+        <strong title="PCB Studio 0.2.0 · MIT">◈　PCB Studio</strong>
         <span>{name}</span>
         <i />
-        <button onClick={() => theme(!light)}>◐ Theme</button>
+        <button
+          onClick={() => {
+            localStorage.setItem("theme", light ? "dark" : "light");
+            theme(!light);
+          }}
+        >
+          ◐ Theme
+        </button>
         <label>
           Import PCB
           <input
@@ -233,6 +254,16 @@ function App() {
       </header>
       <aside className="projects">
         <h3>Projects</h3>
+        {b && (
+          <Projects
+            b={b}
+            name={name}
+            restore={(r) => {
+              title(r.name);
+              load(r.board);
+            }}
+          />
+        )}
         <button
           onClick={() => {
             const w = prompt("Width mm", "60"),
@@ -338,6 +369,7 @@ function App() {
             "Print",
             "3D",
             "Lab",
+            "BOM",
             "Calc",
           ].map((t) => (
             <button
@@ -365,7 +397,9 @@ function App() {
             Fit
           </button>
         </nav>
-        {tab === "Lab" && b ? (
+        {tab === "BOM" && b ? (
+          <Materials b={b} save={save} />
+        ) : tab === "Lab" && b ? (
           <Lab
             key={b.board.length}
             board={b.board}

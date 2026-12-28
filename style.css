@@ -158,3 +158,28 @@ nav button {
 .bench pre {
   overflow: auto;
 }
+.fields {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fields input {
+  width: 110px;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 6px 0;
+}
+section {
+  min-width: 0;
+}
+header strong {
+  margin-right: 16px;
+}
+header span {
+  max-width: 24vw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
