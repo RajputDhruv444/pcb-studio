@@ -16,6 +16,7 @@ status(action);error('');const c=new AbortController();ctrl.current=c
 try{
 const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,action,...options}),signal:c.signal})
 const d=await r.json();if(!r.ok||d.error)throw Error(d.error||d.detail||'Request failed')
+if(d.download){const a=document.createElement('a');a.href='data:application/pdf;base64,'+d.download;a.download='artwork.pdf';a.click();return}
 set(d)
 }catch(e){error(String(e))}finally{status('')}}
 useEffect(()=>{fetch('/examples/bridge.kicad_pcb').then(r=>r.text()).then(s=>load(s))},[])
@@ -26,7 +27,7 @@ return <main className={light?'light':''}>
 <aside><h3>Copper layers</h3>{b?.layers.map(l=><button key={l} onClick={()=>hide(hidden.includes(l)?hidden.filter(i=>i!==l):[...hidden,l])}><span style={{color:color(l)}}>■</span> {l}<i/>{hidden.includes(l)?'Hidden':'Visible'}</button>)}
 <h3>Components · {b?.parts.length}</h3><input placeholder="Find reference or value" value={filter} onChange={e=>search(e.target.value)}/>
 {b?.parts.filter(p=>(p.ref+p.value).toLowerCase().includes(filter.toLowerCase())).map((p,i)=><button key={i} className={p===f?'active':''} onClick={()=>pick(p.ref)}>{p.ref}<i/>{p.value}</button>)}</aside>
-<section><nav>{['Inspect','Route'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>open(t)}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
+<section><nav>{['Inspect','Route','Print'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>open(t)}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
 <svg viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
 <rect x={x} y={y} width={w} height={h} fill="#103c38" stroke="#77b9a2" strokeWidth=".08"/>
 {b?.tracks.map((t,i)=>hidden.includes(t.layer)?null:<line key={i} x1={t.a[0]} y1={t.a[1]} x2={t.z[0]} y2={t.z[1]} stroke={color(t.layer)} strokeWidth={t.width} strokeLinecap="round"/>)}
@@ -37,6 +38,14 @@ return <main className={light?'light':''}>
 {err&&<button className="error" onClick={()=>error('')}>{err} ×</button>}
 <footer>{w.toFixed(2)} × {h.toFixed(2)} mm<i/>{b?.tracks.length} tracks & vias · {b?.layers.length} layers</footer></section>
 <aside>
+{tab==='Print'&&b&&<>
+<h3>DIY · actual size</h3><form onSubmit={e=>{e.preventDefault();load(b.board,'pdf',Object.fromEntries(new FormData(e.currentTarget)))}}>
+<select name="layer">{['F.Cu','B.Cu','drill','F.Silkscreen'].map(l=><option key={l}>{l}</option>)}</select>
+<select name="paper"><option>A4</option><option>A3</option><option>Letter</option></select>
+Copies<input type="number" min="1" max="64" defaultValue="1" name="copies"/>
+{['mirror','centres','outline','landscape'].map(k=><label key={k}><input style={{width:16}} type="checkbox" name={k}/>{k}</label>)}
+<button className="primary">↓ Print PDF</button></form>
+<b>{issues.length?'Unresolved findings. Proof only. ':''}Print at 100%. Check the ruler.</b><p>Double-sided vias need manual connections. Avoid multilayer fabrication at home.</p></>}
 {tab==='Route'&&b&&<>
 <h3>Freerouting · local</h3>
 <form onSubmit={e=>{e.preventDefault();before(b.report.unconnected_items.length);load(b.board,'route',Object.fromEntries(new FormData(e.currentTarget)))}}>

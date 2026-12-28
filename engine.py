@@ -19,6 +19,11 @@ def main(q):
  b=p.LoadBoard(str(file))
  if not b:raise ValueError('Invalid PCB')
  action=q.get('action','inspect')
+ if action=="pdf":
+  from art import print_sheet
+  import base64
+  print_sheet(b,q,cli,"sheet.pdf")
+  return dict(download=base64.b64encode(Path("sheet.pdf").read_bytes()).decode())
  if action=='route':
   count=int(q.get('count') or b.GetCopperLayerCount())
   if count not in [1,2,4,6,8]:raise ValueError('Invalid copper stack')

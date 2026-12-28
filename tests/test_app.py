@@ -19,3 +19,18 @@ def test_route(count):
  assert d['tracks'] and all(t['width']==(.8 if t['hole'] else .4) and t['net']=='SIGNAL' for t in d['tracks']),d['tracks']
  if count==1:assert all(t['layer']=='F.Cu' and not t['hole'] for t in d['tracks'])
  assert sorted(p['at'] for p in d['parts'])==[[55,62],[85,62]]
+
+@pytest.mark.parametrize('mirror',[False,True])
+def test_pdf(mirror):
+ import base64,pymupdf
+ d=client.post('/api',json=dict(board=board,action='pdf',mirror=mirror,outline=True)).json()
+ doc=pymupdf.open(stream=base64.b64decode(d['download']),filetype='pdf')
+ page=doc[0]
+ unit=72/25.4
+ assert page.rect.width/unit==pytest.approx(210,abs=.01)
+ paths=page.get_drawings()
+ circles=[r['rect'] for r in paths if abs(r['rect'].width/unit-1)<.01]
+ assert len(circles)==2
+ assert abs(circles[0].x0-circles[1].x0)/unit==pytest.approx(30,abs=.01)
+ assert (circles[0].x0<circles[1].x0)!=mirror
+ assert any(abs(r['rect'].width/unit-40)<.01 and abs(r['rect'].height/unit-25)<.01 for r in paths)
