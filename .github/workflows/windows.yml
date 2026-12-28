@@ -27,6 +27,13 @@ jobs:
         run: |
           $env:FREEROUTING__USER_DATA_PATH="$pwd/router-settings"
           python desktop/check.py bundle
+      - name: Verify native window and worker lifecycle
+        env:
+          STUDIO_TEST_LAUNCH: "1"
+        shell: pwsh
+        run: |
+          try { ./desktop/run.ps1 }
+          catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split "\r?\n") -join ' ') $((Get-Content "$env:LOCALAPPDATA/PCB Studio/studio.log" -Tail 8 -ErrorAction SilentlyContinue) -join ' ')"; exit 1 }
       - name: Collect dependency notices and upstream sources
         shell: pwsh
         run: ./desktop/notices.ps1

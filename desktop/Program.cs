@@ -73,11 +73,12 @@ internal sealed class Studio : Form
             view.Visible=true;view.BringToFront();
             if(test) {
                 for(int i=0;i<120;i++){
-                    string ready=await web.ExecuteScriptAsync("document.body.innerText.includes('Findings') && !!localStorage.getItem('pcb.v1')");
+                    string ready=await web.ExecuteScriptAsync("!!document.querySelector('section svg') && document.body.textContent.includes('Findings') && localStorage.getItem('pcb.v1')?.includes('(kicad_pcb') === true");
                     if(ready=="true" && workers.Count==0){Log("Verified workspace and board import");Close();return;}
                     await Task.Delay(500);
                 }
-                throw new Exception("Workspace verification timed out");
+                string state=await web.ExecuteScriptAsync("JSON.stringify([document.readyState,location.href,document.body.innerText.slice(-400),!!window.chrome?.webview])");
+                throw new Exception("Workspace verification timed out "+state);
             }
         } catch(Exception ex){
             Log(ex.ToString());Environment.ExitCode=1;
@@ -88,7 +89,8 @@ internal sealed class Studio : Form
 
     async void Message(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if(e.Source!=Origin+"index.html")return;
+        if(e.Source!=Origin+"index.html"){if(test)Log("Rejected origin");return;}
+        if(test)Log("Verification message");
         Guid id=Guid.Empty;
         string? temp=null;
         Process? process=null;
@@ -121,7 +123,9 @@ internal sealed class Studio : Form
             string result=Path.Combine(temp,"result.json");
             if(process.ExitCode!=0 || !File.Exists(result) || new FileInfo(result).Length>64000000)
                 throw new Exception("Worker failed or output too large. Check the installed runtimes.");
-            Reply(id,File.ReadAllText(result),200);
+            var data=File.ReadAllText(result);
+            if(test)Log("Verification result "+data.Length);
+            Reply(id,data,200);
         }catch(Exception ex){
             Log(ex.Message);
             Reply(id,JsonSerializer.Serialize(new {error=ex.Message}),422);

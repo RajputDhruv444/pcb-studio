@@ -18,6 +18,6 @@ $env:FREEROUTING__USER_DATA_PATH="$root\router-settings"
 $py="$bundle\cad\bin\python.exe"
 $ver=(& $py -c 'import sys; print("%d.%d"%sys.version_info[:2])').Trim()
 Write-Output "::notice::KiCad Python $ver"
-python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==5.6.0
+python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==7.4.2
 & $py -X utf8 bundle/worker/catalog.py
 

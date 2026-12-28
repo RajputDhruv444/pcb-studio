@@ -12,7 +12,10 @@ function Test-Window($exe){
   Invoke-Checked $exe '--verify'
  } finally {$env:Path=$original}
 }
-Test-Window "$pwd\bundle\PCB-Studio.exe"
+if ($env:STUDIO_TEST_LAUNCH -eq '1') {
+ Test-Window "$pwd\bundle\PCB-Studio.exe"
+ return
+}
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp desktop/setup.iss
 7z a -tzip -mx=3 out/PCB-Studio-Portable-x64.zip .\bundle\* -bso0
 7z x out/PCB-Studio-Portable-x64.zip -oportable -bso0

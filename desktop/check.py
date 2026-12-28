@@ -77,3 +77,11 @@ for n in (1, 2, 4, 6, 8):
 assert base64.b64decode(
     call(board=result["board"], action="pdf")["download"]
 ).startswith(b"%PDF")
+
+if any((bin / n).exists() for n in ("ngspice.dll", "libngspice-0.dll", "ngspice-0.dll")):
+    monitor = (root / "ui/examples/monitor.kicad_pcb").read_text()
+    op = call(board=monitor,action="simulate",source="VIN",probe="OUT",mode="op",volts=5)
+    assert abs(op["rows"][0][1]-2.5)<1e-6
+    print("::notice::Windows ngspice divider passed")
+else:
+    print("::warning::No supported ngspice DLL found in the Windows CAD bin folder")

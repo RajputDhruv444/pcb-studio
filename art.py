@@ -94,9 +94,8 @@ def print_sheet(b, q, cli, out):
                         dia * mm / 2e6,
                     )
     c.save()
-    page = PdfReader("base.pdf").pages[0]
+    writer = PdfWriter(clone_from="base.pdf")
+    page = writer.pages[0]
     for transform in matrices:
         page.merge_transformed_page(source, transform)
-    writer = PdfWriter()
-    writer.add_page(page)
     writer.write(out)
