@@ -132,6 +132,26 @@ def edit(b, q):
     op = q["op"]
     if op == "add":
         add(b, q["kind"], q["ref"], q["value"], *q["at"], {})
+    elif op == "library":
+        from catalog import resolve
+
+        f, info = resolve(q["key"], q.get("override", ""))
+        if info["reason"]:
+            raise ValueError(info["reason"])
+        ref = ident(q["ref"])
+        if b.FindFootprintByReference(ref):
+            raise ValueError("Duplicate reference")
+        f.SetReference(ref)
+        f.SetFPID(p.LIB_ID(*info["fp"].split(":", 1)))
+        f.SetValue(q["key"].split(":", 1)[1])
+        f.SetPosition(pt(*q["at"]))
+        for pad in f.Pads():
+            for n, label, kind, *_ in info["pins"]:
+                if pad.GetNumber() == n:
+                    pad.SetPinFunction(label)
+                    pad.SetPinType(kind)
+                    break
+        b.Add(f)
     elif op == "place":
         place(b)
     elif op == "wire":

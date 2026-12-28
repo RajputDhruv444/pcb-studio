@@ -35,5 +35,6 @@ else
  /usr/bin/python3 -m venv --system-site-packages .venv
  .venv/bin/python -m pip install -r requirements.txt
 fi
+.venv/bin/python catalog.py
 npm ci
 npm run build

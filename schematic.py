@@ -1,6 +1,7 @@
 """Small curated KiCad 9 schematic writer with independent connectivity check."""
 
 from pathlib import Path
+from catalog import base
 from uuid import uuid4
 from xml.etree import ElementTree
 import json, re, zipfile, base64
@@ -21,7 +22,7 @@ symbols = {
 
 def definition(name):
     lib, key = name.split(":")
-    data = Path("/usr/share/kicad/symbols", lib + ".kicad_sym").read_text()
+    data = Path(base / "symbols", lib + ".kicad_sym").read_text()
     start = data.index('\n\t(symbol "' + key + '"')
     text = data[start : data.index("\n\t)", start) + 3].replace(
         '"' + key + '"', '"' + name + '"', 1

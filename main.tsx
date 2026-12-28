@@ -1,3 +1,5 @@
+import { Library } from "./Library";
+import { request } from "./bridge";
 import React, { useEffect, useState as state } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -57,6 +59,7 @@ const studies: Record<string, string> = {
   stereo: "Stereo MEMS carrier",
 };
 function App() {
+  const [chosen, selectPart] = state({ key: "", override: "" });
   const [b, set] = state<Board>(),
     [sel, pick] = state(""),
     [busy, status] = state(""),
@@ -109,6 +112,10 @@ function App() {
     if (b && !busy) load(b.board, "edit", { op, ref: sel, ...fields });
   }
   function act(at: Point) {
+    if (op === "library") {
+      const ref = prompt("Unique reference");
+      if (ref) edit("library", { ...chosen, ref, at });
+    }
     if (op === "add") {
       const ref = prompt("Unique reference");
       if (ref) edit(op, { at, kind, ref, value: kind });
@@ -138,12 +145,7 @@ function App() {
     const c = new AbortController();
     ctrl.current = c;
     try {
-      const r = await fetch("/api", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ board, action, ...options }),
-        signal: c.signal,
-      });
+      const r = await request({ board, action, ...options }, c.signal);
       const d = await r.json();
       if (!r.ok || d.error)
         throw Error(d.error || d.detail || "Request failed");
@@ -325,21 +327,28 @@ function App() {
       </aside>
       <section>
         <nav>
-          {["Inspect", "Circuit", "Edit", "Route", "Print", "3D", "Calc"].map(
-            (t) => (
-              <button
-                className={tab === t ? "active" : ""}
-                key={t}
-                onClick={() => {
-                  open(t);
-                  tool("select");
-                  begin(undefined);
-                }}
-              >
-                {t}
-              </button>
-            ),
-          )}
+          {[
+            "Inspect",
+            "Library",
+            "Circuit",
+            "Edit",
+            "Route",
+            "Print",
+            "3D",
+            "Calc",
+          ].map((t) => (
+            <button
+              className={tab === t ? "active" : ""}
+              key={t}
+              onClick={() => {
+                open(t);
+                tool("select");
+                begin(undefined);
+              }}
+            >
+              {t}
+            </button>
+          ))}
           <i />
           <button onClick={() => scale(zoom * 0.8)}>−</button>
           {Math.round(zoom * 100)}%
@@ -526,10 +535,22 @@ function App() {
         </footer>
       </section>
       <aside>
+        {tab === "Library" && (
+          <Library
+            place={(key, override) => {
+              selectPart({ key, override });
+              open("Edit");
+              tool("library");
+            }}
+          />
+        )}
         {tab === "Calc" && <Calc />}
         {tab === "Edit" && (
           <>
             <h3>Layout · mm</h3>
+            {op === "library" && (
+              <p>Click board to place {chosen.key}. Esc to stop.</p>
+            )}
             <select
               value={op}
               onChange={(e) => {
@@ -539,6 +560,7 @@ function App() {
             >
               {[
                 "select",
+                ...(op === "library" ? ["library"] : []),
                 "add",
                 "move",
                 "track",
@@ -691,12 +713,14 @@ function App() {
                 defaultValue="1"
                 name="copies"
               />
-              {["mirror", "centres", "outline", "landscape"].map((k) => (
-                <label key={k}>
-                  <input style={{ width: 16 }} type="checkbox" name={k} />
-                  {k}
-                </label>
-              ))}
+              {["mirror", "centres", "outline", "negative", "landscape"].map(
+                (k) => (
+                  <label key={k}>
+                    <input style={{ width: 16 }} type="checkbox" name={k} />
+                    {k}
+                  </label>
+                ),
+              )}
               <button className="primary">↓ Print PDF</button>
             </form>
             <b>

@@ -1,5 +1,6 @@
 import base64, csv, zipfile, json
 from pathlib import Path
+from catalog import base
 from art import print_sheet
 
 
@@ -43,7 +44,7 @@ def package(b, report, cli, run):
                 for v in s["violations"]
             ):
                 raise ValueError("Resolve ERC errors before export. See Circuit.")
-        z.write("/usr/share/kicad/template/kicad.kicad_pro", "board.kicad_pro")
+        z.write(base / "template/kicad.kicad_pro", "board.kicad_pro")
         for path in [
             *Path("plots").glob("*"),
             Path("board.kicad_pcb"),

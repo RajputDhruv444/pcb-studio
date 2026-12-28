@@ -16,7 +16,12 @@ def xy(v):
 
 
 def run(*args):
-    r = subprocess.run(args, capture_output=True, timeout=90)
+    r = subprocess.run(
+        args,
+        capture_output=True,
+        timeout=90,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
     if r.returncode:
         raise ValueError(
             (r.stderr + r.stdout).decode(errors="replace")[-500:] or "Tool failed"
@@ -31,6 +36,12 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    if q.get("action") == "library":
+        from catalog import search, resolve
+
+        if "key" in q:
+            return resolve(q["key"], q.get("override", ""))[1]
+        return search(q)
     raw = q["board"]
     from design import blank, edit
 
@@ -134,7 +145,7 @@ def main(q):
             )
             dsn.write_text(s.replace(marker, region + marker, 1))
         run(
-            "freerouting",
+            os.environ.get("PCB_ROUTER", "freerouting"),
             "-Xmx1g",
             "-de",
             "board.dsn",

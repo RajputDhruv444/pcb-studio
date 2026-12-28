@@ -7,6 +7,8 @@ from pypdf.generic import RectangleObject
 
 def print_sheet(b, q, cli, out):
     layer = q.get("layer", "F.Cu")
+    if layer == "drill" and q.get("negative"):
+        raise ValueError("Negative artwork requires a plotted layer")
     if layer not in ("F.Cu", "B.Cu", "F.Silkscreen", "drill"):
         raise ValueError("Unknown artwork")
     box = b.GetBoardEdgesBoundingBox()
@@ -29,6 +31,7 @@ def print_sheet(b, q, cli, out):
             "pdf",
             "--mode-single",
             "--black-and-white",
+            *(["--negative"] if q.get("negative") else []),
             "--drill-shape-opt",
             "1" if q.get("centres") else "2",
             "-l",

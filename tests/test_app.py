@@ -227,3 +227,41 @@ def test_through_hole_single_side():
         t["layer"] == "F.Cu" and not t["hole"] for t in d["tracks"]
     )
     assert not d["report"]["violations"] and not d["report"]["unconnected_items"]
+
+
+def test_library():
+    def query(**fields):
+        return client.post("/api", json=dict(action="library", **fields)).json()
+
+    timer = query(query="NE555P", mount="THT")["items"][0]
+    assert timer["id"] == "Timer:NE555P" and "DIP-8" in timer["fp"]
+    detail = query(key=timer["id"])
+    assert len(detail["pads"]) == 8 and ["8", "VCC"] in [
+        pin[:2] for pin in detail["pins"]
+    ]
+    assert query(key=timer["id"], override="Package_DIP:DIP-14_W7.62mm")["reason"]
+    assert query(key="../nope")["error"]
+    routed = call(action="edit", op="library", key=timer["id"], ref="U1", at=[65, 60])
+    assert len(next(f for f in routed["parts"] if f["ref"] == "U1")["pads"]) == 8
+    assert "VCC" in routed["board"]
+
+
+def test_negative_and_drill():
+    import pymupdf, base64
+
+    def sheet(raw, **opts):
+        data = client.post("/api", json=dict(action="pdf", board=raw, **opts)).json()
+        return pymupdf.open(stream=base64.b64decode(data["download"]), filetype="pdf")
+
+    with sheet(board, negative=True) as document:
+        pix = document[0].get_pixmap(dpi=254)
+        assert pix.pixel(200, 270)[0] > 240 and pix.pixel(230, 270)[0] < 15
+    with sheet(led, layer="drill") as doc:
+        mm = 25.4 / 72
+        centres = [
+            (r["rect"].x0 + r["rect"].width / 2, r["rect"].y0 + r["rect"].height / 2)
+            for r in doc[0].get_drawings()
+            if 0.5 < r["rect"].width * mm < 1.2 and r["rect"].height > 0.5 / mm
+        ]
+        ys = sorted(y * mm for x, y in centres if abs(x * mm - 21.025) < 0.01)
+        assert len(ys) == 2 and ys[1] - ys[0] == pytest.approx(2.54, abs=0.001)
