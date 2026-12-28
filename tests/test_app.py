@@ -57,3 +57,19 @@ def test_package():
  with zipfile.ZipFile(io.BytesIO(base64.b64decode(r['download']))) as z:
   for ext in ['.gtl','.gbl','.drl','positions.csv','drill.pdf','bom.csv']:
    assert any(n.endswith(ext) and z.read(n) for n in z.namelist())
+
+@pytest.mark.parametrize('op',['plane','keepout'])
+def test_zones(op):
+ d=call(led,action='edit',op=op,at=[21,21],end=[64,49],net='GND',side='B.Cu')
+ assert d['zones'][0]['rule']==(op=='keepout')
+def test_manual():
+ d=call(action='edit',op='track',at=[55,62],end=[85,62],net='SIGNAL',side='F.Cu',width=.5)
+ assert not d['report']['unconnected_items']
+ d=call(d['board'],action='edit',op='via',at=[70,62],net='SIGNAL')
+ assert any(t['hole']==.4 for t in d['tracks'])
+
+def test_wires():
+ d=call('',action='new',w=50,h=30)
+ d=call(d['board'],action='edit',op='add',kind='DIP8',ref='U1',value='Socket',at=[30,30])
+ d=call(d['board'],action='edit',op='wire',pair=[['U1','1'],['U1','4']],net='N1')
+ assert sorted(a['num'] for a in d['parts'][0]['pads'] if a['net']=='N1')==['1','4']

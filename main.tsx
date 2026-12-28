@@ -4,7 +4,7 @@ import './style.css'
 type Point=[number,number]
 type Part={ref:string,value:string,at:Point,angle:number,name:string,locked:boolean,pads:{at:Point,size:Point,num:string,net:string,hole:number,layer:string,angle:number}[]}
 type Issue={description:string,severity:string,items:{pos:{x:number,y:number},description:string}[]}
-type Board={thickness:number,board:string,box:number[],layers:string[],parts:Part[],tracks:{a:Point,z:Point,width:number,hole:number,net:string,layer:string}[],report:{unconnected_items:Issue[],violations:Issue[]}}
+type Board={zones:{layer:string,rule:boolean,box:number[]}[],thickness:number,board:string,box:number[],layers:string[],parts:Part[],tracks:{a:Point,z:Point,width:number,hole:number,net:string,layer:string}[],report:{unconnected_items:Issue[],violations:Issue[]}}
 function save(name:string,data:string){
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function App(){
@@ -23,10 +23,10 @@ function act(at:Point){
 if(op==='add'){const ref=prompt('Unique reference');if(ref)edit(op,{at,kind,ref,value:kind})}
 if(op==='move')edit(op,{at})
 if(op==='via')edit(op,{at,net})
-if(op==='track'||op==='measure'){
-if(start){if(op==='track')edit(op,{net,side,width,at:start,end:at})
+if(['track','plane','keepout','measure'].includes(op)){
+if(start){if(op!=='measure')edit(op,{net,side,width,at:start,end:at})
 else read(Math.hypot(start[0]-at[0],start[1]-at[1]).toFixed(3)+' mm')}
-begin(start&&op==='measure'?undefined:at)}
+begin(start&&op!=='track'?undefined:at)}
 }
 const pins=b?.parts.flatMap(p=>p.pads.map(a=>({ref:p.ref,pin:a.num,net:a.net})))||[]
 async function load(board:string,action='inspect',options={}){
@@ -51,8 +51,9 @@ return <main className={light?'light':''}>
 <h3>Components · {b?.parts.length}</h3><input placeholder="Find reference or value" value={filter} onChange={e=>search(e.target.value)}/>
 {b?.parts.filter(p=>(p.ref+p.value).toLowerCase().includes(filter.toLowerCase())).map((p,i)=><button key={i} className={p===f?'active':''} onClick={()=>pick(p.ref)}>{p.ref}<i/>{p.value}</button>)}</aside>
 <section><nav>{['Inspect','Circuit','Edit','Route','Print','3D','Calc'].map(t=><button className={tab===t?'active':''} key={t} onClick={()=>{open(t);tool("select");begin(undefined)}}>{t}</button>)}<i/><button onClick={()=>scale(zoom*.8)}>−</button>{Math.round(zoom*100)}%<button onClick={()=>scale(zoom*1.25)}>+</button><button onClick={()=>{scale(1);move([0,0])}}>Fit</button></nav>
-{tab==='3D'&&b?<Preview b={b}/>:<svg onClick={e=>{if(tab==="Edit"&&grid>0){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());act([Math.round(p.x/grid)*grid,Math.round(p.y/grid)*grid])}}} viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons&&op==="select"){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
+{tab==='Circuit'&&b?<Diagram b={b} wire={(pair,net)=>edit('wire',{pair,net})}/>:tab==='3D'&&b?<Preview b={b}/>:<svg onClick={e=>{if(tab==="Edit"&&grid>0){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());act([Math.round(p.x/grid)*grid,Math.round(p.y/grid)*grid])}}} viewBox={[x-w*.2+pan[0],y-h*.2+pan[1],w*1.4/zoom,h*1.4/zoom].join(' ')} onWheel={e=>scale(Math.min(12,Math.max(.4,zoom*(e.deltaY>0?.9:1.1))))} onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)} onPointerMove={e=>{if(e.buttons&&op==="select"){const k=e.currentTarget.getScreenCTM()!.a;move([pan[0]-e.movementX/k,pan[1]-e.movementY/k])}}}>
 <rect x={x} y={y} width={w} height={h} fill="#103c38" stroke="#77b9a2" strokeWidth=".08"/>
+{b?.zones.map(({box:[a,c,w,h],rule,layer},i)=>hidden.includes(layer)?null:<rect key={i} x={a} y={c} width={w} height={h} stroke={rule?'red':color(layer)} strokeWidth='.1' fill={rule?'red':color(layer)} fillOpacity='.2'/>)}
 {b?.tracks.map((t,i)=>hidden.includes(t.layer)?null:<line key={i} x1={t.a[0]} y1={t.a[1]} x2={t.z[0]} y2={t.z[1]} stroke={color(t.layer)} strokeWidth={t.width} strokeLinecap="round"/>)}
 {b?.report.unconnected_items.map(({items:[a,z]},i)=>z&&<line key={i} x1={a.pos.x} y1={a.pos.y} x2={z.pos.x} y2={z.pos.y} stroke="#88dcec" strokeWidth=".08" strokeDasharray=".4 .25"/>)}
 {b?.parts.map((p,i)=><g key={i} onPointerDown={()=>pick(p.ref)} style={{cursor:'pointer'}}>{p.pads.map(({at:[a,c],size:[u,v],hole,angle,net,layer},j)=>hidden.includes(layer)?null:<g key={j} transform={`translate(${a} ${c}) rotate(${-angle})`}><title>{p.ref} · {net}</title><rect x={-u/2} y={-v/2} width={u} height={v} rx={hole?u/2:.15} fill={f===p?'white':'#efbf70'}/><circle r={hole/2} fill="#101822"/></g>)}<text x={p.at[0]} y={p.at[1]-1.6} fontSize="1" textAnchor="middle" fill={p===f?'#60ffdd':'#fff'}>{p.ref}</text></g>)}
@@ -64,10 +65,10 @@ return <main className={light?'light':''}>
 {tab==='Calc'&&<Calc/>}
 {tab==='Edit'&&<>
 <h3>Layout · mm</h3>
-<select value={op} onChange={e=>{tool(e.target.value);begin(undefined)}}>{['select','add','move','track','via','measure'].map(v=><option key={v}>{v}</option>)}</select>
+<select value={op} onChange={e=>{tool(e.target.value);begin(undefined)}}>{['select','add','move','track','via','plane','keepout','measure'].map(v=><option key={v}>{v}</option>)}</select>
 {op==='add'&&<select value={kind} onChange={e=>choose(e.target.value)}>{['Resistor','Capacitor','LED','Diode','Inductor','Header','Switch','TO92','DIP8'].map(k=><option key={k}>{k}</option>)}</select>}
 Grid<input type="number" min=".1" step=".1" value={grid} onChange={e=>snap(+e.target.value)}/>
-{['track','via'].includes(op)&&<>Net<input value={net} onChange={e=>label(e.target.value)}/><select onChange={e=>flip(e.target.value)}><option>F.Cu</option><option>B.Cu</option></select>Trace width<input type="number" value={width} step=".05" onChange={e=>size(+e.target.value)}/></>}
+{['track','via','plane','keepout'].includes(op)&&<>Net<input value={net} onChange={e=>label(e.target.value)}/><select onChange={e=>flip(e.target.value)}><option>F.Cu</option><option>B.Cu</option></select>Trace width<input type="number" value={width} step=".05" onChange={e=>size(+e.target.value)}/></>}
 <p>Click canvas to apply · Esc to stop. {start?.join(', ')} {measure}</p>
 <button onClick={()=>edit('place')}>Auto place unlocked</button>
 {f&&<><button onClick={()=>edit('rotate')}>Rotate {sel} 90°</button><button onClick={()=>edit('lock')}>{f.locked?'Unlock':'Lock'} {sel}</button><button onClick={()=>{const value=prompt('Value',f.value);if(value)edit('value',{value})}}>Change value</button></>}
@@ -137,3 +138,22 @@ cleanup=()=>{ro.disconnect();controls.dispose();scene.traverse(m=>{if(m instance
 return()=>{gone=true;cleanup()}
 },[b,bottom])
 return <div style={{position:'relative',minHeight:0}}><div ref={el} style={{position:'absolute',inset:0,overflow:'hidden'}}/><button style={{position:'absolute',left:12,top:12}} onClick={()=>turn(!bottom)}>{failed?'WebGL unavailable':(bottom?'Top':'Bottom')+' view · approximate bodies and outline'}</button></div>}
+function Diagram({b,wire}:{b:Board,wire:(pair:string[][],net:string)=>void}){
+const [first,select]=state<string[]>()
+const parts=b.parts.map(p=>({...p,pads:p.pads.filter((a,i)=>p.pads.findIndex(v=>v.num===a.num)===i)}))
+let y=40
+const rows=parts.map(p=>{const top=y;y+=p.pads.length*26+64;return {...p,top}})
+const names=Array.from(new Set(parts.flatMap(p=>p.pads.map(a=>a.net)).filter(Boolean)))
+return <div style={{overflow:'auto',minHeight:0,height:'100%',position:'relative'}}><div style={{position:'absolute',inset:0}}>
+<button onClick={()=>select(undefined)}>{first?'From '+first.join('.')+' · cancel':'Physical pins · click two pins to wire'}</button>
+<svg style={{height:y,width:Math.max(440,340+names.length*24)}}>{rows.map(({ref,value,top,pads})=><g key={ref}>
+<rect x="20" y={top} width="160" height={pads.length*26+36} rx="6" fill="#1a3044" stroke="#7795a2"/>
+<text x="32" y={top+22} fill="white">{ref} · {value}</text>
+{pads.map(({num,net},i)=>{
+const k=names.indexOf(net),py=top+44+i*26,px=314+k*24,c='hsl('+k*89+' 75% 70%)'
+return <g key={num} style={{cursor:'pointer'}} onClick={()=>{
+if(!first)select([ref,num]);else{wire([first,[ref,num]],'N_'+first.join('_'));select(undefined)}
+}}>
+{net&&<><path d={`M180 ${py} H${px} V20`} fill="none" stroke={c}/><circle cx={px} cy={py} r="4" fill={c}/></>}
+<circle cx="180" cy={py} r="7" fill={net?c:'#aaa'}/><text x="34" y={py+4} fill="white">{num}　{net||'NC'}</text></g>
+})}</g>)}</svg></div></div>}

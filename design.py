@@ -58,6 +58,30 @@ def edit(b,q):
  op=q['op']
  if op=='add':add(b,q['kind'],q['ref'],q['value'],*q['at'],{})
  elif op=='place':place(b)
+ elif op=='wire':
+  if b.GetTracks() or b.GetAreaCount():raise ValueError('Connect pins before adding copper')
+  pads=[]
+  for ref,num in q['pair']:
+   f=b.FindFootprintByReference(ref)
+   pads.extend(a for a in f.Pads() if a.GetNumber()==num)
+  names={a.GetNetname() for a in pads}-{''}
+  if len(names)>1:raise ValueError('Different named nets. Reassign pins explicitly.')
+  n=net(b,next(iter(names),q['net']))
+  for pad in pads:pad.SetNet(n)
+ elif op in ['plane','keepout']:
+  x,y=q['at'];u,v=q['end']
+  if min(abs(u-x),abs(v-y))<1:raise ValueError('Minimum zone dimension 1 mm')
+  z=p.ZONE(b);z.SetLayer({'F.Cu':p.F_Cu,'B.Cu':p.B_Cu}[q['side']])
+  chain=p.SHAPE_LINE_CHAIN()
+  for point in [pt(x,y),pt(u,y),pt(u,v),pt(x,v)]:chain.Append(point)
+  chain.SetClosed(True);z.AddPolygon(chain)
+  if op=='keepout':
+   z.SetIsRuleArea(True)
+   z.SetDoNotAllowTracks(True);z.SetDoNotAllowVias(True);z.SetDoNotAllowCopperPour(True);z.SetDoNotAllowFootprints(True)
+  else:
+   if not b.FindNet(ident(q['net'])):raise ValueError('Select existing plane net')
+   z.SetNet(b.FindNet(q['net']))
+  b.Add(z)
  elif op in ['track','via']:
   t=p.PCB_TRACK(b) if op=='track' else p.PCB_VIA(b)
   t.SetNet(net(b,q['net']));t.SetStart(pt(*q['at']))
@@ -77,7 +101,7 @@ def edit(b,q):
   elif op=='rotate':f.SetOrientationDegrees(f.GetOrientationDegrees()+90)
   elif op=='value':f.SetValue(q['value'][:48])
   elif op=='pin':
-   if b.GetTracks():raise ValueError('Assign nets before routing')
+   if b.GetTracks() or b.GetAreaCount():raise ValueError('Assign nets before routing')
    for pad in f.Pads():
     if pad.GetNumber()==q['pin']:pad.SetNet(net(b,q['net']))
   else:raise ValueError('Unknown edit')
