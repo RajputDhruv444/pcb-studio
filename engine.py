@@ -236,9 +236,15 @@ def main(q):
             raise ValueError("Save failed")
         raw = file.read_text()
         b = p.LoadBoard(str(file))
-    elif action not in ("inspect", "package", "exchange"):
+    elif action not in ("inspect", "package", "exchange", "professional"):
         raise ValueError("Unknown operation")
-    attached = q.get("action") == "package" and "sheet" in q
+    if action == "professional":
+        from catalog import base
+
+        template = json.loads((base / "template/kicad.kicad_pro").read_bytes())
+        template["meta"]["filename"] = "board.kicad_pro"
+        Path("board.kicad_pro").write_text(json.dumps(template), encoding="utf8")
+    attached = action == "professional" or (action == "package" and "sheet" in q)
     if attached:
         from sheet import compile_sheet
 
@@ -265,6 +271,17 @@ def main(q):
     if (generated or attached) and report["schematic_parity"]:
         raise ValueError(
             "Schematic parity failed: " + report["schematic_parity"][0]["description"]
+        )
+    if action == "professional":
+        # Desktop copies only these fixed files from the private job directory.
+        # Incomplete routing is allowed for further editing in the PCB editor.
+        Path("basic.pcbstudio").write_text(
+            json.dumps(dict(board=raw, sheet=q["sheet"])), encoding="utf8"
+        )
+        return dict(
+            ready=True,
+            opens=len(report["unconnected_items"]),
+            findings=len(report["violations"]),
         )
     if action == "exchange":
         from manufacture import exchange

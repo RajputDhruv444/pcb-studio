@@ -111,3 +111,28 @@ def test_invalid():
         dict(action="symbol", key="../tmp:part"),
     ]:
         assert client.post("/api", json=fields).json()["error"]
+
+
+def test_professional_handoff(tmp_path):
+    import subprocess, sys
+    from app import root
+
+    generated = post("generate", sheet=q, auto=False)
+    request = dict(action="professional", sheet=q, board=generated["board"])
+    (tmp_path / "input.json").write_text(json.dumps(request))
+    subprocess.run(
+        [sys.executable, str(root / "engine.py")], cwd=tmp_path, check=True, timeout=120
+    )
+    result = json.loads((tmp_path / "result.json").read_bytes())
+    assert result["ready"] and result["opens"] == 3
+    assert (
+        json.loads((tmp_path / "board.kicad_pro").read_bytes())["meta"]["filename"]
+        == "board.kicad_pro"
+    )
+    assert json.loads((tmp_path / "basic.pcbstudio").read_bytes())["sheet"] == q
+    assert not json.loads((tmp_path / "report.json").read_bytes())["schematic_parity"]
+    assert (tmp_path / "board.kicad_sch").is_file()
+    assert (tmp_path / "board.kicad_pcb").read_text() == generated["board"]
+    stale = json.loads(json.dumps(q))
+    stale["parts"][0]["nets"]["1"] = "OTHER"
+    assert "error" in client.post("/api", json={**request, "sheet": stale}).json()
