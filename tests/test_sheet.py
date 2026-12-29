@@ -71,6 +71,8 @@ def test_generate_package():
     assert d["tracks"] and not any(
         d["report"][k] for k in ["violations", "unconnected_items", "schematic_parity"]
     )
+    # Both silk arcs and the fabrication arc must survive routing.
+    assert d["board"].count("(fp_arc") >= 3
     exchange = post("exchange", board=d["board"])
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(exchange["download"]))) as files:
         assert (

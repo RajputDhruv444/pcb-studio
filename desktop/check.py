@@ -8,6 +8,7 @@ bin = root / "cad" / "bin"
 env = dict(
     os.environ,
     PATH=str(bin) + ";" + os.environ["SystemRoot"] + "\\System32",
+    STUDIO_TEST_STACK="1",
     PYTHONPATH=str(root / "worker"),
     PCB_HOME=str(root / "worker"),
     PCB_ROUTER=str(root / "router" / "freerouting-cli.exe"),
@@ -21,6 +22,8 @@ env.pop("PYTHONHOME", None)
 def report(t, v, trace):
     import traceback
 
+    if isinstance(v, subprocess.TimeoutExpired):
+        print("::error::" + repr((v.stderr or b"")[-1500:]))
     print(
         "::error::" + repr(traceback.format_exception(t, v, trace))[-2000:], flush=True
     )

@@ -38,6 +38,26 @@ def xy(v):
     return [mm(v.x), mm(v.y)]
 
 
+def export_routing(board):
+    # KiCad 9.0.2 asserts in AddOutline on open decorative arcs during
+    # Specctra export. Use chords only for non-electrical DSN graphics.
+    arcs = [
+        shape
+        for part in board.GetFootprints()
+        for shape in part.GraphicalItems()
+        if isinstance(shape, p.PCB_SHAPE)
+        and shape.GetShape() == p.SHAPE_T_ARC
+        and shape.GetLayer() in (p.F_SilkS, p.B_SilkS, p.F_Fab, p.B_Fab)
+    ]
+    try:
+        for arc in arcs:
+            arc.SetShape(p.SHAPE_T_SEGMENT)
+        return p.ExportSpecctraDSN(board, "board.dsn")
+    finally:
+        for arc in arcs:
+            arc.SetShape(p.SHAPE_T_ARC)
+
+
 def run(*args):
     r = subprocess.run(
         args,
@@ -175,7 +195,7 @@ def main(q):
             )
 
         old = set(map(trace, b.GetTracks()))
-        if not p.ExportSpecctraDSN(b, "board.dsn"):
+        if not export_routing(b):
             raise ValueError("DSN export failed")
         dsn = Path("board.dsn")
         if count == 1:
@@ -341,6 +361,10 @@ def main(q):
 
 
 if __name__ == "__main__":
+    if os.getenv("STUDIO_TEST_STACK"):
+        import faulthandler
+
+        faulthandler.dump_traceback_later(60)
     try:
         result = main(json.loads(Path("input.json").read_bytes()))
     except Exception as e:
