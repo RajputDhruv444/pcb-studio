@@ -1,5 +1,17 @@
 # PCB Studio field guide
 
+## From blank sheet to fabrication
+
+![LED indicator drawn inside PCB Studio](sheet.png)
+
+1. Save any existing work first. Open **Sheet → New sheet**. Click or drag **Header**, **R**, and **LED** from the palette. The example uses a regulated 5 V supply, 470 Ω resistor and a red LED. For the prewired version, use **LED template**. The example still requires polarity, current and bench checks.
+2. Select a part to set its value or footprint. Drag the body to move it. Use R to rotate or use the side panel to mirror, duplicate or delete. Search uses installed symbols. Supply the exact footprint identifier if needed. A direct single-unit symbol with unique numbered pins must match the footprint. Verify every pin against the data sheet, especially pin 1.
+3. Click the small connection circles in pairs. Connect J1.1 to R1.1, R1.2 to D1.2, then D1.1 to J1.2. Reuse a connected pin to branch. Crossed lines do not connect. Change labels with the numbered pin buttons. Changing one pin reassigns only that pin. To name the supply VCC or return GND, give all pins on that net the same name. Clearing a label opens the pin. Escape cancels a pending connection.
+4. Check that there are zero open pins. Run **Check sheet · ERC**. KiCad exports a netlist for comparison with every pin before checking electrical rules. Resolve errors and review warnings. Use the schematic download for a KiCad schematic, PDF, ERC JSON, XML netlist and drawing data. Exported labels represent connectivity even where visual wire paths differ.
+5. Set width and height in mm. Start with 55 × 40 and two layers. **Generate PCB replaces the working board.** Leave routing enabled for the automatic path. For manual adjustment, turn routing off, adjust the initial two-layer placement in Edit and choose the layer mode in Route. Keep a backup before regenerating. There is no incremental layout merge.
+6. Inspect DRC, open items and actual track layers. Use **Save PCB** and **Sheet → Save project** after generation. A .pcbstudio file stores the sheet and current working board, which may have been edited independently. Inventory, routing settings, undo and revision history remain outside the file. Open copy reloads a saved project. Importing a trusted flat .kicad_sch makes a new drawing from connectivity. Positions, graphics, extra fields and original library versions are not preserved. Never overwrite the source.
+7. Use **Print → Linked sheet + fabrication ZIP** to require a matching board, ERC and DRC. The older board-only Fabrication ZIP and exchange ZIP do not check against the active sheet. The separate exchange archive contains a board-only STEP body, IPC-2581 XML, ODB++ ZIP, front and back SVG and DRC JSON. Review with independent CAM tools. Use calibrated PDF for toner transfer. Confirm scale, all warnings, layer order, net assignments and fab-specific rules before ordering or etching.
+
 ## Library and board editing
 
 Pick a project, or create a blank rectangular board. Select **Library** and search for NE555P, ESP32-C3 or ATtiny85-20P. The first 60 matches use part name, library, keywords, package, description and manufacturer text when present. Enter multiple terms to narrow matches. For example, search for ESP32 and QFN together. THT and SMD filter by the default footprint's pad definitions. A part without a default footprint needs an explicit assignment. Use the footprint browser to identify a library and part name. Enter the exact Library:Footprint identifier in the symbol view and choose Check assignment.

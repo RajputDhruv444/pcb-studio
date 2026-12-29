@@ -35,3 +35,7 @@ The desktop maps a fixed virtual HTTPS host to the compiled UI, disallows extern
 The index builder reads trusted installed KiCad 9 library trees at setup. Search returns bounded SQL results using parameterized values. Pin extraction depends on KiCad 9 library formatting and follows local symbol inheritance. Footprint resolution requires an indexed installation entry. Loading uses pcbnew. Matching pad numbers are necessary but insufficient. Resolve ambiguous mappings manually.
 
 Additional calculator formulas use series R1+R2, parallel R1 R2/(R1+R2), resistor power V²/R1, stored energy CV²/2, time constant R1 C and estimated steady rise θP for user-supplied thermal resistance in K/W. No thermal coupling or PCB boundary model is included.
+
+## Schematic-first workflow
+
+Sheet.tsx maintains a separate flat drawing in studio.sheet.v1. The native version-1 document pairs it with a snapshot of the working board. sheet.py resolves installed definitions and pads, writes a KiCad schematic and validates its electrical graph through CLI XML. Generation uses stable symbol paths, real footprints and the existing placement and routing pipeline. Changes on one side do not update the other side. Only the linked package requires parity with the current drawing. Print also provides a separate KiCad exchange archive with structural integrity checks.

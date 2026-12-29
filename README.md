@@ -1,6 +1,6 @@
 # PCB Studio
 
-A local PCB workbench for small KiCad 9 designs. **Experimental MVP.** Use copies of trusted files and check the result in KiCad before building hardware.
+A local PCB workbench for small KiCad 9 designs. **0.3.0 engineering preview.** Use copies of trusted files and check the result in KiCad before building hardware.
 
 ![PCB Studio inspecting the routed indicator in Chromium](docs/workspace.png)
 
@@ -18,6 +18,10 @@ bash scripts/start.sh
 ```
 
 Open http://127.0.0.1:8766 in a local browser. No account, Docker or external design service is required. The server serves the production build. Rebuild with `npm run build` after editing the frontend.
+
+## Start from a blank schematic
+
+Follow the [illustrated capture guide](docs/USER_GUIDE.md) for a three-part circuit. Start in **Sheet**, wire real pins, run ERC, generate and route, then use **Print → Linked sheet + fabrication ZIP** for the schematic parity check. Save before generation. This single-sheet workflow has no incremental synchronization. See the [KiCad 9.0.2 comparison](KICAD_FEATURE_PARITY.md) and [verification checkpoint](CHECKPOINT.md).
 
 ## Try a complete board
 
