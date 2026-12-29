@@ -63,3 +63,9 @@ if(Test-Path "$dir\PCB-Studio.exe"){throw 'Uninstall failed'}
 git archive --format zip -o out/PCB-Studio-source.zip HEAD
 Copy-Item THIRD_PARTY.md out
 Get-ChildItem out -File | ForEach-Object {"$((Get-FileHash $_).Hash)  $($_.Name)"} | Set-Content out/SHA256SUMS.txt -Encoding ascii
+foreach($line in Get-Content out/SHA256SUMS.txt){
+ if($line -notmatch '^([0-9A-F]{64})  (.+)$'){throw 'Invalid checksum record'}
+ $expected=$Matches[1]
+ $file=Join-Path 'out' $Matches[2]
+ if((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $expected){throw "Checksum mismatch $file"}
+}

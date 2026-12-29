@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
-internal sealed class Studio : Form
+internal sealed partial class Studio : Form
 {
     static readonly string Root = AppContext.BaseDirectory;
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PCB Studio");
@@ -36,7 +36,7 @@ internal sealed class Studio : Form
             BackColor=Color.FromArgb(13,33,48),ForeColor=Color.Aquamarine,Dock=DockStyle.Fill,Font=new Font("Segoe UI",20) });
         Controls.Add(view);
         Shown += Start;
-        FormClosing += (_,_) => { foreach(var p in workers.Values.ToArray()) Stop(p); };
+        FormClosing += (_,e) => { if(professional && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; MessageBox.Show("Finish the native session first."); return;} foreach(var p in workers.Values.ToArray()) Stop(p); };
     }
 
     static void Stop(Process p)
@@ -86,6 +86,11 @@ internal sealed class Studio : Form
                         if(Environment.GetEnvironmentVariable("STUDIO_EXPECT_RECOVERY")=="1" &&
                            await web.ExecuteScriptAsync("document.body.innerText.includes('Recovered board')")!="true")
                             throw new Exception("Missing prior workspace after update");
+                        if(Environment.GetEnvironmentVariable("STUDIO_TEST_LAUNCH")=="1") {
+                            if(await web.ExecuteScriptAsync("document.body.innerText.includes('Basic / Professional')")!="true")
+                                throw new Exception("Missing mode switch");
+                            await VerifySuite();
+                        }
                         Log("Verified workspace and board import");
                         Close();
                         return;
@@ -107,6 +112,7 @@ internal sealed class Studio : Form
         if(e.Source!=Origin+"index.html"){if(test)Log("Rejected origin");return;}
         if(test)Log("Verification message");
         Guid id=Guid.Empty;
+        bool ownsSession=false;
         string? temp=null;
         Process? process=null;
         try {
@@ -117,6 +123,19 @@ internal sealed class Studio : Form
             string body=m.GetProperty("body").GetString()!;
             if(Encoding.UTF8.GetByteCount(body)>6000000 || workers.Count>=3 || workers.ContainsKey(id))
                 throw new Exception("Busy or oversized request");
+            using var request=JsonDocument.Parse(body);
+            string? action=request.RootElement.TryGetProperty("action",out var op)?op.GetString():null;
+            if(professional) throw new IOException("Finish the native session first.");
+            if(action is "manager" or "gerber" or "calculator" or "professional") {
+                if(workers.Count!=0) throw new IOException("Wait for the active job.");
+                professional=ownsSession=true;
+                await Task.Yield();
+                if(action!="professional") {
+                    var note=await OpenNative(action,null);
+                    Reply(id,JsonSerializer.Serialize(new {note}),200);
+                    return;
+                }
+            }
             if(body=="{\"action\":\"updates\"}") {
                 using var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler {
                     AllowAutoRedirect=false, UseCookies=false
@@ -160,12 +179,20 @@ internal sealed class Studio : Form
             if(process.ExitCode!=0 || !File.Exists(result) || new FileInfo(result).Length>64000000)
                 throw new Exception("Worker failed or output too large. Check the installed runtimes.");
             var data=File.ReadAllText(result);
+            if(ownsSession) {
+                using var check=JsonDocument.Parse(data);
+                if(check.RootElement.TryGetProperty("ready",out var ready) && ready.GetBoolean()) {
+                    var note=await OpenNative("manager",temp);
+                    data=JsonSerializer.Serialize(new {note});
+                }
+            }
             if(test)Log("Verification result "+data.Length);
             Reply(id,data,200);
         }catch(Exception ex){
             Log(ex.Message);
             Reply(id,JsonSerializer.Serialize(new {error=ex.Message}),422);
         }finally{
+            if(ownsSession) professional=false;
             if(process!=null){workers.Remove(id);Stop(process);process.Dispose();}
             if(temp!=null)try{Directory.Delete(temp,true);}catch(IOException ex){Log(ex.Message);}
         }

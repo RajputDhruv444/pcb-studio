@@ -11,6 +11,12 @@ const click = (name) => page.getByRole("button", { name, exact: true }).click();
 try {
   await page.goto("http://127.0.0.1:8766");
   await page.getByText("Findings · 1").waitFor();
+  await click("Basic / Professional");
+  await page.getByRole("dialog", { name: "Professional mode" }).waitFor();
+  assert(
+    await page.getByRole("button", { name: "Gerber viewer" }).isDisabled(),
+  );
+  await click("Return to Basic");
   await click("Sheet");
   await click("New sheet");
   for (const [key, ref] of [

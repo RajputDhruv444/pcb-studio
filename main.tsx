@@ -1,3 +1,4 @@
+import { Professional } from "./Professional";
 import { Sheet, draft } from "./Sheet";
 import { Projects, Materials } from "./Projects";
 import { Lab } from "./Lab";
@@ -228,6 +229,7 @@ function App() {
     >
       <header>
         <strong title="MIT · Engineering preview">◈　PCB Studio 0.3.0</strong>
+        <Professional board={b?.board} busy={!!busy} />
         {native && (
           <button
             onClick={async () => {

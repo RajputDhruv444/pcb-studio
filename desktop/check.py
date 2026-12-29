@@ -61,6 +61,21 @@ def call(**request):
         data = json.loads((path / "result.json").read_bytes())
         if "error" in data:
             raise ValueError(data["error"])
+        if request.get("action") == "professional":
+            import shutil
+
+            folder = Path("native-fixture")
+            folder.mkdir()
+            for file in [
+                "board.kicad_pro",
+                "board.kicad_sch",
+                "board.kicad_pcb",
+                "basic.pcbstudio",
+                "nets.xml",
+                "report.json",
+                "erc.json",
+            ]:
+                shutil.copyfile(path / file, folder / file)
         return data
 
 
@@ -100,3 +115,25 @@ assert not generated["report"]["schematic_parity"]
 assert base64.b64decode(
     call(action="package", board=generated["board"], sheet=sheet)["download"]
 ).startswith(b"PK")
+
+assert call(action="professional", sheet=sheet, board=generated["board"])["opens"] == 0
+for tool in ["kicad", "eeschema", "pcbnew", "gerbview", "pcb_calculator"]:
+    assert (bin / (tool + ".exe")).exists(), tool
+subprocess.run(
+    [
+        str(bin / "kicad-cli.exe"),
+        "pcb",
+        "render",
+        "-w",
+        "480",
+        "-h",
+        "360",
+        "-o",
+        "proof.png",
+        str(Path("native-fixture/board.kicad_pcb").resolve()),
+    ],
+    env=env,
+    check=True,
+    timeout=100,
+)
+assert Path("proof.png").read_bytes().startswith(b"\x89PNG")

@@ -46,6 +46,7 @@ jobs:
           try { ./desktop/run.ps1 }
           catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split "\r?\n") -join ' ') $((Get-Content "$env:LOCALAPPDATA/PCB Studio/studio.log" -Tail 8 -ErrorAction SilentlyContinue) -join ' ')"; exit 1 }
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-Setup-x64
           path: |
@@ -54,6 +55,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-Update-x64
           path: |
@@ -62,6 +64,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-Portable-x64
           path: |
@@ -70,6 +73,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-source
           path: |
@@ -78,6 +82,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-upstream
           path: |
@@ -86,6 +91,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v6
+        if: ${{ false }} # Distribution blocked pending native acceptance and license review
         with:
           name: PCB-Studio-checksums-notices
           path: |

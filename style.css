@@ -221,3 +221,27 @@ header span {
   min-width: 40px;
   padding: 4px;
 }
+.professional {
+  width: min(610px, 90vw);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 24px;
+  border-radius: 12px;
+}
+.professional::backdrop {
+  background: #07121bcc;
+}
+.professional fieldset {
+  border: 1px solid var(--line);
+  padding: 16px;
+}
+.professional fieldset div {
+  display: flex;
+  gap: 12px;
+}
+.professional h2,
+.professional [role="status"] {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
