@@ -22,3 +22,22 @@ The baseline is fb0e074 on dev/pcb-studio-mvp. [PR 1](https://github.com/RajputD
 3. Reuse suitable KiCad routing functionality for interactive obstacles, pairs, custom rules, via stacks and tuning. Extend SPICE only with validated models. Maintain the 9.0.2 pin until a supported headless replacement for the deprecated SWIG calls is verified.
 4. Qualify model-backed 3D and mechanical interchange, CAM inspection, panels, CNC and additional calibrated DIY outputs. Validate new calculators against reference examples. Test template circuits individually. SiliconLab awaits a verified device mapping and equivalence tests.
 5. Verify the installed app offline on a clean consumer Windows machine. Exercise stock, settings and revision recovery with a backed-up user profile. No release-signing trust anchor is configured. Keep updates manual until signed metadata, authenticated staging, interruption, rollback and malicious-package tests pass. Audit exact transitive licenses and corresponding source availability before release. Retain upstream archives and notices alongside any distributed binaries.
+
+## Windows worker follow-up
+
+The [next Windows attempt](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52544015278) timed out in generation. A local reduction isolated KiCad 9.0.2 Specctra assertions to three decorative footprint arcs. a5bbd66 represents only front/back fabrication and silkscreen arcs as chords during DSN export and restores them in a finally block. A direct comparison confirmed all three original arc endpoints, midpoints and layers. Both focused routing tests passed. The [Windows worker](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311) then passed the isolated-PATH tests including genuine generation, routing and linked packaging.
+
+## Review builds for a5bbd66
+
+[Windows x64](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311), [Linux push](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044463) and [Linux PR](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545055304) passed. The Windows job tested native startup, portable startup, rejection on an empty target, full installation, shortcuts, a rebuilt 0.2.0 host/UI/worker over shared runtimes, manual overlay, file hashes, unchanged library index, recovery of the test board and uninstall. This fixture used the verification profile. It did not upgrade a real laptop or validate every user setting, a missing WebView2 installation, network isolation, release metadata or interrupted upgrades.
+
+Sign in to GitHub and extract the outer Actions archive. These temporary unsigned downloads expire January 12, 2027. Sizes are decimal MB.
+
+| Artifact | MB |
+| --- | ---: |
+| [Manual update for matching installations](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18155412018) | 58.4 |
+| [Full installer](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18155047921) | 341.7 |
+| [Portable](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18154494492) | 418.3 |
+| [Checksums and notices](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18155207609) | 0.27 |
+| [App source](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18155207586) | 0.63 |
+| [KiCad and Freerouting source archives](https://github.com/RajputDhruv444/pcb-studio/actions/runs/52545044311/artifacts/18154324891) | 1206.4 |
