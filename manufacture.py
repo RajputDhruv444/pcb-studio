@@ -88,3 +88,52 @@ def package(b, report, cli, run, sheet=None):
             )
             z.write(name)
     return dict(download=base64.b64encode(Path("bundle.zip").read_bytes()).decode())
+
+
+def exchange(board, report, cli):
+    """Use only board geometry. Never resolve external component model paths."""
+    import xml.etree.ElementTree as ET
+    from zipfile import ZipFile
+    from base64 import b64encode
+    from pathlib import Path
+
+    if (
+        not board.GetFootprints()
+        or report["unconnected_items"]
+        or any(v["severity"] == "error" for v in report["violations"])
+    ):
+        raise ValueError(
+            "Populate the board and resolve DRC errors and open nets first"
+        )
+    cli("export", "step", "--board-only", "-o", "body.step")
+    cli("export", "ipc2581", "-o", "design.xml")
+    cli("export", "odb", "-o", "design.zip")
+    step = Path("body.step").read_bytes()
+    if not step.startswith(b"ISO-10303-21") or b"END-ISO-10303-21" not in step:
+        raise ValueError("Incomplete STEP file")
+    if ET.parse("design.xml").getroot().tag.split("}")[-1] != "IPC-2581":
+        raise ValueError("Invalid IPC-2581 document")
+    with ZipFile("design.zip") as odb:
+        if odb.testzip() or not any("steps/" in f for f in odb.namelist()):
+            raise ValueError("Invalid ODB++ archive")
+    with ZipFile("exchange.zip", "w", 8) as out:
+        for name in ("body.step", "design.xml", "design.zip", "report.json"):
+            out.write(name)
+        for layer in ("F.Cu", "B.Cu"):
+            name = layer + ".svg"
+            cli(
+                "export",
+                "svg",
+                "--page-size-mode",
+                "2",
+                "--black-and-white",
+                "--mode-single",
+                "-l",
+                layer,
+                "-o",
+                name,
+            )
+            if ET.parse(name).getroot().tag.split("}")[-1] != "svg":
+                raise ValueError("Invalid copper artwork")
+            out.write(name)
+    return dict(download=b64encode(Path("exchange.zip").read_bytes()).decode())

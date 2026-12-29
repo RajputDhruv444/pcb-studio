@@ -201,7 +201,7 @@ def main(q):
             raise ValueError("Save failed")
         raw = file.read_text()
         b = p.LoadBoard(str(file))
-    elif action not in ("inspect", "package"):
+    elif action not in ("inspect", "package", "exchange"):
         raise ValueError("Unknown operation")
     attached = q.get("action") == "package" and "sheet" in q
     if attached:
@@ -231,6 +231,10 @@ def main(q):
         raise ValueError(
             "Schematic parity failed: " + report["schematic_parity"][0]["description"]
         )
+    if action == "exchange":
+        from manufacture import exchange
+
+        return exchange(b, report, cli)
     if action == "package":
         from manufacture import package
 

@@ -160,11 +160,13 @@ function App() {
           new Blob([Uint8Array.from(atob(d.download), (v) => v.charCodeAt(0))]),
         );
         a.download =
-          action === "package"
-            ? "fabrication.zip"
-            : action === "schematic"
-              ? "circuit.zip"
-              : "artwork.pdf";
+          action === "exchange"
+            ? "exchange.zip"
+            : action === "package"
+              ? "fabrication.zip"
+              : action === "schematic"
+                ? "circuit.zip"
+                : "artwork.pdf";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         return;
@@ -748,6 +750,9 @@ function App() {
         )}
         {tab === "Print" && b && (
           <>
+            <button onClick={() => load(b.board, "exchange")}>
+              ↓ STEP body · IPC-2581 · ODB++ · SVG
+            </button>
             <button onClick={() => load(b.board, "package")}>
               ↓ Fabrication ZIP
             </button>

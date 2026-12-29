@@ -71,6 +71,20 @@ def test_generate_package():
     assert d["tracks"] and not any(
         d["report"][k] for k in ["violations", "unconnected_items", "schematic_parity"]
     )
+    exchange = post("exchange", board=d["board"])
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(exchange["download"]))) as files:
+        assert (
+            set(files.namelist())
+            == {
+                "body.step",
+                "design.xml",
+                "design.zip",
+                "F.Cu.svg",
+                "B.Cu.svg",
+                "report.json",
+            }
+            and files.testzip() is None
+        )
     data = post("package", board=d["board"], sheet=q)
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(data["download"]))) as z:
         assert json.loads(z.read("sheet.json")) == q and z.testzip() is None
