@@ -105,12 +105,14 @@ def place(b):
         neighbors = [u.GetPosition() for u in fixed if names(f) & names(u)] or [
             box.Centre()
         ]
-        obstacles = [u.GetBoundingBox(False, False) for u in fixed]
+        obstacles = [u.GetBoundingBox(True, False) for u in fixed]
         points = [
             (x, y)
             for x in range(int(p.ToMM(box.GetX())) + 2, int(p.ToMM(box.GetRight())), 2)
             for y in range(int(p.ToMM(box.GetY())) + 2, int(p.ToMM(box.GetBottom())), 2)
         ]
+        if str(f.GetFPID().GetLibNickname()).startswith("Connector"):
+            neighbors = [pt(p.ToMM(box.GetLeft()), p.ToMM(box.Centre().y))]
         points.sort(
             key=lambda a: sum(
                 abs(a[0] - p.ToMM(v.x)) + abs(a[1] - p.ToMM(v.y)) for v in neighbors
@@ -118,7 +120,7 @@ def place(b):
         )
         for x, y in points:
             f.SetPosition(pt(x, y))
-            rect = f.GetBoundingBox(False, False)
+            rect = f.GetBoundingBox(True, False)
             rect.Inflate(p.FromMM(1))
             if box.Contains(rect) and not any(rect.Intersects(o) for o in obstacles):
                 break

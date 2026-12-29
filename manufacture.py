@@ -4,7 +4,7 @@ from catalog import base
 from art import print_sheet
 
 
-def package(b, report, cli, run):
+def package(b, report, cli, run, sheet=None):
     if report["unconnected_items"] or any(
         v["severity"] == "error" for v in report["violations"]
     ):
@@ -31,7 +31,20 @@ def package(b, report, cli, run):
     with zipfile.ZipFile("bundle.zip", "w", zipfile.ZIP_DEFLATED) as z:
         from schematic import schematic, symbols
 
-        if len(b.GetFootprints()) <= 25 and all(
+        if sheet:
+            run(
+                "kicad-cli",
+                "sch",
+                "export",
+                "pdf",
+                "-o",
+                "sheet.pdf",
+                "board.kicad_sch",
+            )
+            for file in ("board.kicad_sch", "erc.json", "nets.xml", "sheet.pdf"):
+                z.write(file)
+            z.writestr("sheet.json", json.dumps(sheet))
+        elif len(b.GetFootprints()) <= 25 and all(
             str(f.GetFPID().GetLibNickname()) + ":" + str(f.GetFPID().GetLibItemName())
             in symbols
             for f in b.GetFootprints()

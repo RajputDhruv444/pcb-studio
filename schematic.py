@@ -20,7 +20,7 @@ symbols = {
 }
 
 
-def definition(name):
+def definition(name, flat=False):
     lib, key = name.split(":")
     data = Path(base / "symbols", lib + ".kicad_sym").read_text()
     start = data.index('\n\t(symbol "' + key + '"')
@@ -32,7 +32,9 @@ def definition(name):
         text,
         re.S,
     )
-    if len(pins) != 2:
+    if flat and ("(extends " in text or re.search(r'_[2-9]_\d"', text)):
+        raise ValueError("Choose a direct single-unit symbol")
+    if not flat and len(pins) != 2:
         raise ValueError("Unsupported symbol definition " + name)
     return text, pins
 

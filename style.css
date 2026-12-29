@@ -183,3 +183,41 @@ header span {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.sheet {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  overflow: auto;
+}
+.paper {
+  overflow: auto;
+  background: #0b121c;
+  min-height: 190px;
+}
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.strip button,
+.strip label {
+  padding: 6px 9px;
+}
+#sheetOptions .strip {
+  padding: 0;
+}
+#sheetOptions .strip button,
+#sheetOptions .strip label {
+  flex: 1;
+  min-width: 88px;
+}
+#sheetOptions strong {
+  margin: 0;
+}
+#sheetOptions input[type="number"] {
+  min-width: 40px;
+  padding: 4px;
+}

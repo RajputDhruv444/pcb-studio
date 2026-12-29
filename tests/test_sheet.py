@@ -1,0 +1,97 @@
+from fastapi.testclient import TestClient
+from app import app
+import base64, io, zipfile, json
+
+client = TestClient(app)
+
+
+def post(action, **kwargs):
+    d = client.post("/api", json={"action": action, **kwargs}).json()
+    assert not d.get("error"), d
+    return d
+
+
+from design import library
+
+q = dict(
+    version=1,
+    id="test",
+    w=55,
+    h=40,
+    parts=[
+        dict(
+            key="Device:R",
+            ref="R1",
+            value="470R",
+            fp=library["Resistor"].replace("/", ":"),
+            x=350,
+            y=150,
+            nets={"1": "VCC", "2": "ANODE"},
+            angle=90,
+        ),
+        dict(
+            key="Device:LED",
+            ref="D1",
+            value="Red",
+            fp=library["LED"].replace("/", ":"),
+            x=650,
+            y=350,
+            nets={"1": "GND", "2": "ANODE"},
+            mirror=True,
+        ),
+        dict(
+            key="Connector_Generic:Conn_01x02",
+            ref="J1",
+            value="5V",
+            fp=library["Header"].replace("/", ":"),
+            x=150,
+            y=350,
+            nets={"1": "VCC", "2": "GND"},
+        ),
+    ],
+)
+
+
+def test_capture():
+    assert not [
+        v for v in post("checkSheet", sheet=q)["issues"] if v["severity"] == "error"
+    ]
+    doc = post("sheet", sheet=q)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(doc["download"]))) as z:
+        assert z.read("sheet.pdf").startswith(b"%PDF")
+        assert json.loads(z.read("sheet.json")) == q
+        loaded = post("importSheet", source=z.read("board.kicad_sch").decode())["sheet"]
+        assert {s["ref"]: s["nets"] for s in loaded["parts"]} == {
+            s["ref"]: s["nets"] for s in q["parts"]
+        }
+
+
+def test_generate_package():
+    d = post("generate", sheet=q, auto=True, count=2)
+    assert d["tracks"] and not any(
+        d["report"][k] for k in ["violations", "unconnected_items", "schematic_parity"]
+    )
+    data = post("package", board=d["board"], sheet=q)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(data["download"]))) as z:
+        assert json.loads(z.read("sheet.json")) == q and z.testzip() is None
+        assert b"global_label" in z.read("board.kicad_sch")
+    bad = json.loads(json.dumps(q))
+    bad["parts"][0]["value"] = "100k"
+    assert (
+        "error"
+        in client.post(
+            "/api", json=dict(action="package", sheet=bad, board=d["board"])
+        ).json()
+    )
+
+
+def test_invalid():
+    for fields in [
+        dict(
+            action="importSheet",
+            source='(kicad_sch (sheet (property "Sheetfile" "../other")))',
+        ),
+        dict(action="generate", sheet={**q, "parts": [q["parts"][0], q["parts"][0]]}),
+        dict(action="symbol", key="../tmp:part"),
+    ]:
+        assert client.post("/api", json=fields).json()["error"]

@@ -1,3 +1,4 @@
+import { Sheet, draft } from "./Sheet";
 import { Projects, Materials } from "./Projects";
 import { Lab } from "./Lab";
 import { Library } from "./Library";
@@ -95,6 +96,7 @@ function App() {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
+      if (tab === "Sheet") return;
       if (
         e.ctrlKey &&
         e.key === "z" &&
@@ -172,6 +174,13 @@ function App() {
         future.current = [];
       }
       set(d);
+      if (action === "generate") {
+        title("Generated board");
+        open("Inspect");
+        scale(1);
+        move([0, 0]);
+        before(undefined);
+      }
       try {
         localStorage.setItem("pcb.v1", d.board);
       } catch {
@@ -361,6 +370,7 @@ function App() {
       <section>
         <nav>
           {[
+            "Sheet",
             "Inspect",
             "Library",
             "Circuit",
@@ -397,7 +407,19 @@ function App() {
             Fit
           </button>
         </nav>
-        {tab === "BOM" && b ? (
+        {tab === "Sheet" ? (
+          <Sheet
+            selected={sel}
+            pick={pick}
+            save={save}
+            board={b?.board || ""}
+            zoom={zoom}
+            restoreBoard={(raw) => load(raw)}
+            generate={(sheet, count, auto) =>
+              load("", "generate", { sheet, count, auto })
+            }
+          />
+        ) : tab === "BOM" && b ? (
           <Materials b={b} save={save} />
         ) : tab === "Lab" && b ? (
           <Lab
@@ -579,6 +601,7 @@ function App() {
         </footer>
       </section>
       <aside>
+        <div id="sheetOptions" />
         {tab === "Library" && (
           <Library
             place={(key, override) => {
@@ -728,6 +751,11 @@ function App() {
             <button onClick={() => load(b.board, "package")}>
               ↓ Fabrication ZIP
             </button>
+            <button
+              onClick={() => load(b.board, "package", { sheet: draft() })}
+            >
+              ↓ Linked sheet + fabrication ZIP
+            </button>
             <h3>DIY · actual size</h3>
             <form
               onSubmit={(e) => {
@@ -833,41 +861,48 @@ function App() {
             )}
           </>
         )}
-        <h3>{f ? f.ref + " · " + f.value : "Board inspection"}</h3>
-        {f && (
-          <article>
-            {f.name}
+        {tab !== "Sheet" && (
+          <>
+            {" "}
+            <h3>{f ? f.ref + " · " + f.value : "Board inspection"}</h3>
+            {f && (
+              <article>
+                {f.name}
+                <p>
+                  {f.at.join(", ")} mm · {f.angle}°
+                </p>
+                {f.pads.map((a, i) => (
+                  <p key={i}>
+                    Pin {a.num}　{a.net || "—"} · Ø {a.hole}
+                  </p>
+                ))}
+              </article>
+            )}
+            <button onClick={() => b && load(b.board)}>Run KiCad DRC</button>
+            <h3>Findings · {issues.length}</h3>
+            {issues.map((v, i) => (
+              <article key={i}>
+                <b>
+                  {v.severity} · {v.description}
+                </b>
+                {v.items.map((a, j) => (
+                  <p key={j}>{a.description}</p>
+                ))}
+              </article>
+            ))}
+            <button
+              onClick={() =>
+                save("drc.json", JSON.stringify(b?.report, null, 2))
+              }
+            >
+              ↓ Download report
+            </button>
             <p>
-              {f.at.join(", ")} mm · {f.angle}°
+              Board-only checks use KiCad defaults. Review electrical intent and
+              fabrication limits separately.
             </p>
-            {f.pads.map((a, i) => (
-              <p key={i}>
-                Pin {a.num}　{a.net || "—"} · Ø {a.hole}
-              </p>
-            ))}
-          </article>
-        )}
-        <button onClick={() => b && load(b.board)}>Run KiCad DRC</button>
-        <h3>Findings · {issues.length}</h3>
-        {issues.map((v, i) => (
-          <article key={i}>
-            <b>
-              {v.severity} · {v.description}
-            </b>
-            {v.items.map((a, j) => (
-              <p key={j}>{a.description}</p>
-            ))}
-          </article>
-        ))}
-        <button
-          onClick={() => save("drc.json", JSON.stringify(b?.report, null, 2))}
-        >
-          ↓ Download report
-        </button>
-        <p>
-          Board-only checks use KiCad defaults. Review electrical intent and
-          fabrication limits separately.
-        </p>
+          </>
+        )}{" "}
       </aside>
     </main>
   );

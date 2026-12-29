@@ -19,6 +19,7 @@ def track_width(t):
     # KiCad 9 vias can have different pad diameters on different layers.
     return t.GetWidth(t.GetLayer()) if isinstance(t, p.PCB_VIA) else t.GetWidth()
 
+
 def xy(v):
     return [mm(v.x), mm(v.y)]
 
@@ -44,12 +45,32 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    generated = q.get("action") == "generate"
     if q.get("action") == "library":
         from catalog import search, resolve
 
         if "key" in q:
             return resolve(q["key"], q.get("override", ""))[1]
         return search(q)
+    if q.get("action") in ("generate", "sheet", "importSheet", "checkSheet", "symbol"):
+        from sheet import (
+            board_from,
+            export_sheet,
+            import_copy,
+            compile_sheet,
+            part_spec,
+        )
+
+        if q["action"] == "symbol":
+            return part_spec(q["key"], q.get("fp", ""))[1]
+        if q["action"] == "importSheet":
+            return import_copy(q["source"], run)
+        if q["action"] == "sheet":
+            return export_sheet(q["sheet"], run)
+        if q["action"] == "checkSheet":
+            return dict(issues=compile_sheet(q["sheet"], run)[3])
+        q["board"] = board_from(q["sheet"], run)
+        q["action"] = "route" if q.get("auto") else "inspect"
     raw = q["board"]
     from design import blank, edit
 
@@ -182,12 +203,38 @@ def main(q):
         b = p.LoadBoard(str(file))
     elif action not in ("inspect", "package"):
         raise ValueError("Unknown operation")
-    cli("drc", "--format", "json", "-o", "report.json")
+    attached = q.get("action") == "package" and "sheet" in q
+    if attached:
+        from sheet import compile_sheet
+
+        _, _, expected, issues = compile_sheet(q["sheet"], run)
+        current = {
+            (f.GetReference(), pad.GetNumber()): pad.GetNetname()
+            for f in b.GetFootprints()
+            for pad in f.Pads()
+            if pad.GetNumber()
+        }
+        if current != expected or any(v["severity"] == "error" for v in issues):
+            raise ValueError(
+                "Sheet and board differ or ERC failed. Regenerate the board."
+            )
+    cli(
+        "drc",
+        *(["--schematic-parity"] if generated or attached else []),
+        "--format",
+        "json",
+        "-o",
+        "report.json",
+    )
     report = json.loads(Path("report.json").read_bytes())
+    if (generated or attached) and report["schematic_parity"]:
+        raise ValueError(
+            "Schematic parity failed: " + report["schematic_parity"][0]["description"]
+        )
     if action == "package":
         from manufacture import package
 
-        return package(b, report, cli, run)
+        return package(b, report, cli, run, q.get("sheet"))
     box = b.GetBoardEdgesBoundingBox()
     if box.GetWidth() <= 0:
         raise ValueError("Missing board outline")
