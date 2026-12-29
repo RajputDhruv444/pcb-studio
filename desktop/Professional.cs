@@ -73,6 +73,12 @@ internal sealed partial class Studio
             string src=Path.Combine(data,"template",table), dst=Path.Combine(profile,table);
             if(File.Exists(src) && !File.Exists(dst)) File.Copy(src,dst);
         }
+        // KiCad 9 SETTINGS_MANAGER::MigrateIfNeeded checks this file on GUI startup.
+        string common=Path.Combine(profile,"kicad_common.json");
+        if(!File.Exists(common))
+            File.WriteAllText(common,JsonSerializer.Serialize(new {
+                meta=new {filename="kicad_common.json",version=3}
+            }));
         string settings=Path.Combine(profile,"kicad.json");
         if(!File.Exists(settings))
             File.WriteAllText(settings,JsonSerializer.Serialize(new {
@@ -134,8 +140,15 @@ internal sealed partial class Studio
         if(!blocked) throw new Exception("Lock was ignored");
         File.Delete(marker);
         string config=Path.Combine(fixture,"verify-profile");
-        foreach(string tool in new[]{"manager","gerber","calculator"}) {
-            using var child=Process.Start(Tool(tool,tool=="manager"?project:null,config))!;
+        foreach(string tool in new[]{"manager","schematic","layout","gerber","calculator"}) {
+            // Smoke-test editor binaries separately. Production opens them via Manager.
+            var start=Tool(tool is "schematic" or "layout"?"manager":tool,tool=="manager"?project:null,config);
+            if(tool is "schematic" or "layout") {
+                start.FileName=Path.Combine(Root,"cad","bin",tool=="layout"?"pcbnew.exe":"eeschema.exe");
+                start.ArgumentList.Add(Path.ChangeExtension(project,tool=="layout"?".kicad_pcb":".kicad_sch"));
+            }
+            bool expectsProject=tool is "manager" or "schematic" or "layout";
+            using var child=Process.Start(start)!;
             try {
                 string title="";
                 for(int i=0;i<50;i++) {
@@ -143,10 +156,10 @@ internal sealed partial class Studio
                     child.Refresh();
                     if(child.HasExited) throw new Exception(tool+" exited early "+child.ExitCode);
                     title=child.MainWindowTitle;
-                    if(title.Length>0 && (tool!="manager" || title.Contains("board",StringComparison.OrdinalIgnoreCase))) break;
+                    if(title.Length>0 && (!expectsProject || title.Contains("board",StringComparison.OrdinalIgnoreCase))) break;
                 }
                 Log(tool+" window "+title);
-                if(title.Length==0 || (tool=="manager" && !title.Contains("board",StringComparison.OrdinalIgnoreCase)))
+                if(title.Length==0 || (expectsProject && !title.Contains("board",StringComparison.OrdinalIgnoreCase)))
                     throw new Exception(tool+" project window unavailable: "+title);
                 child.CloseMainWindow();
                 await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
