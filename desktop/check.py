@@ -78,10 +78,14 @@ assert base64.b64decode(
     call(board=result["board"], action="pdf")["download"]
 ).startswith(b"%PDF")
 
-if any((bin / n).exists() for n in ("ngspice.dll", "libngspice-0.dll", "ngspice-0.dll")):
+if any(
+    (bin / n).exists() for n in ("ngspice.dll", "libngspice-0.dll", "ngspice-0.dll")
+):
     monitor = (root / "ui/examples/monitor.kicad_pcb").read_text()
-    op = call(board=monitor,action="simulate",source="VIN",probe="OUT",mode="op",volts=5)
-    assert abs(op["rows"][0][1]-2.5)<1e-6
+    op = call(
+        board=monitor, action="simulate", source="VIN", probe="OUT", mode="op", volts=5
+    )
+    assert abs(op["rows"][0][1] - 2.5) < 1e-6
     print("::notice::Windows ngspice divider passed")
 else:
     print("::warning::No supported ngspice DLL found in the Windows CAD bin folder")
@@ -90,4 +94,6 @@ sheet = json.loads(Path(__file__).with_name("indicator.json").read_text())
 generated = call(action="generate", sheet=sheet, auto=True, count=2)
 assert generated["tracks"] and not generated["report"]["unconnected_items"]
 assert not generated["report"]["schematic_parity"]
-assert base64.b64decode(call(action="package", board=generated["board"], sheet=sheet)["download"]).startswith(b"PK")
+assert base64.b64decode(
+    call(action="package", board=generated["board"], sheet=sheet)["download"]
+).startswith(b"PK")

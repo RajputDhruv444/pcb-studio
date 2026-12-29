@@ -25,7 +25,7 @@ def read_nets(run):
         "kicadxml",
         "-o",
         "nets.xml",
-        sch,
+        str(Path(sch).resolve()),
     )
     root = ET.parse("nets.xml")
     pins = {}
@@ -140,7 +140,16 @@ def compile_sheet(sheet, run):
         raise ValueError(
             "KiCad topology differs. Separate overlapping pins and check orientations."
         )
-    run("kicad-cli", "sch", "erc", "--format", "json", "-o", "erc.json", sch)
+    run(
+        "kicad-cli",
+        "sch",
+        "erc",
+        "--format",
+        "json",
+        "-o",
+        "erc.json",
+        str(Path(sch).resolve()),
+    )
     erc = json.loads(Path("erc.json").read_bytes())
     issues = [v for group in erc["sheets"] for v in group["violations"]]
     return root, checked, actual, issues
@@ -174,7 +183,9 @@ def board_from(sheet, run):
 
 def export_sheet(sheet, run):
     _, _, _, issues = compile_sheet(sheet, run)
-    run("kicad-cli", "sch", "export", "pdf", "-o", "sheet.pdf", sch)
+    run(
+        "kicad-cli", "sch", "export", "pdf", "-o", "sheet.pdf", str(Path(sch).resolve())
+    )
     with ZipFile("sheet.zip", "w", ZIP_DEFLATED) as z:
         for name in [sch, "sheet.pdf", "nets.xml", "erc.json"]:
             z.write(name)

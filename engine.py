@@ -1,9 +1,21 @@
 import json, subprocess, os
 from pathlib import Path
-import pcbnew as p
 
 if os.name == "nt":
     import ctypes
+    import shutil
+
+    # Set up KiCad's global tables before the first pcbnew or CLI operation.
+    if "KICAD9_DATA" in os.environ:
+        config = (
+            Path(os.environ.setdefault("KICAD_CONFIG_HOME", str(Path.cwd() / "config")))
+            / "9.0"
+        )
+        config.mkdir(parents=True, exist_ok=True)
+        for table in ("sym-lib-table", "fp-lib-table"):
+            template = Path(os.environ["KICAD9_DATA"]) / "template" / table
+            if template.exists() and not (config / table).exists():
+                shutil.copyfile(template, config / table)
 
     ctypes.windll.kernel32.SetErrorMode(3)
 if os.name == "posix":
@@ -12,6 +24,8 @@ if os.name == "posix":
     resource.setrlimit(resource.RLIMIT_DATA, (6 * 1024**3, 6 * 1024**3))
     resource.setrlimit(resource.RLIMIT_FSIZE, (64000000, 64000000))
     resource.setrlimit(resource.RLIMIT_CPU, (100, 105))
+import pcbnew as p
+
 mm = p.ToMM
 
 
@@ -33,12 +47,13 @@ def run(*args):
     )
     if r.returncode:
         raise ValueError(
-            (r.stderr + r.stdout).decode(errors="replace")[-500:] or "Tool failed"
+            f"{Path(args[0]).name} {' '.join(args[1:4])} exited {r.returncode}: "
+            + (r.stderr + r.stdout).decode(errors="replace")[-450:]
         )
 
 
 def cli(*args):
-    run("kicad-cli", "pcb", *args, "board.kicad_pcb")
+    run("kicad-cli", "pcb", *args, str(file.resolve()))
 
 
 file = Path("board.kicad_pcb")
