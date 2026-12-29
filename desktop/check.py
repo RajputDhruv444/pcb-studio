@@ -12,6 +12,7 @@ env = dict(
     PYTHONPATH=str(root / "worker"),
     PCB_HOME=str(root / "worker"),
     PCB_ROUTER=str(root / "router" / "freerouting-cli.exe"),
+    KICAD9_3DMODEL_DIR=str(root / "cad/share/kicad/3dmodels"),
     KICAD9_DATA=str(root / "cad/share/kicad"),
     KICAD9_FOOTPRINT_DIR=str(root / "cad/share/kicad/footprints"),
     KICAD9_SYMBOL_DIR=str(root / "cad/share/kicad/symbols"),
@@ -137,3 +138,8 @@ subprocess.run(
     timeout=100,
 )
 assert Path("proof.png").read_bytes().startswith(b"\x89PNG")
+import runpy
+
+runpy.run_path("tests/assembly.py")["check_assembly"](
+    bin / "kicad-cli.exe", Path("native-fixture/board.kicad_pcb"), env
+)

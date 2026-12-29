@@ -24,6 +24,7 @@ WizardStyle=modern
 Source: "..\bundle\*"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\bundle\ui\*"; DestDir: "{app}\ui"; Flags: recursesubdirs ignoreversion
 Source: "..\bundle\Notices\*"; DestDir: "{app}\Notices"; Flags: recursesubdirs ignoreversion
+Source: "..\bundle\cad\share\kicad\3dmodels\*"; DestDir: "{app}\cad\share\kicad\3dmodels"; Flags: recursesubdirs onlyifdoesntexist
 Source: "..\bundle\worker\*.py"; DestDir: "{app}\worker"; Flags: ignoreversion
 #else
 Source: "..\bundle\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion

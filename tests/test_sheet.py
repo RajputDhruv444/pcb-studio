@@ -136,3 +136,10 @@ def test_professional_handoff(tmp_path):
     stale = json.loads(json.dumps(q))
     stale["parts"][0]["nets"]["1"] = "OTHER"
     assert "error" in client.post("/api", json={**request, "sheet": stale}).json()
+    import os, runpy
+
+    runpy.run_path(str(root / "tests/assembly.py"))["check_assembly"](
+        "kicad-cli",
+        tmp_path / "board.kicad_pcb",
+        dict(os.environ, KICAD9_3DMODEL_DIR=str(root / "models")),
+    )

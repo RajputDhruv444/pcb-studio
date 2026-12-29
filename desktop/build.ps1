@@ -21,3 +21,12 @@ Write-Output "::notice::KiCad Python $ver"
 python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==7.4.2
 & $py -X utf8 bundle/worker/catalog.py
 
+$models="$bundle/cad/share/kicad/3dmodels"
+New-Item -ItemType Directory -Force $models | Out-Null
+Copy-Item models/* $models -Recurse -Force
+foreach($line in Get-Content models/SHA256SUMS.txt){
+ if($line -notmatch '^([0-9a-f]{64})  (.+)$'){throw 'Invalid model manifest'}
+ $expected=$Matches[1]
+ $file=Join-Path $models $Matches[2]
+ if((Get-FileHash -LiteralPath $file).Hash -ne $expected){throw "Model mismatch $file"}
+}
