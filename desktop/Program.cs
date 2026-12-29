@@ -169,6 +169,7 @@ internal sealed partial class Studio : Form
             run.Environment["PCB_HOME"]=Path.Combine(Root,"worker");
             run.Environment["PCB_ROUTER"]=Path.Combine(Root,"router","freerouting-cli.exe");
             run.Environment["FREEROUTING__USER_DATA_PATH"]=Path.Combine(Home,"Router");
+            run.Environment["KICAD_CACHE_HOME"]=Path.Combine(Home,"WorkerCache");
             run.Environment["KICAD_CONFIG_HOME"]=Path.Combine(Home,"KiCad");
             run.Environment["KICAD9_DATA"]=Path.Combine(Root,"cad","share","kicad");
             foreach(var key in new[]{"footprint","symbol"})run.Environment["KICAD9_"+key.ToUpperInvariant()+"_DIR"]=Path.Combine(run.Environment["KICAD9_DATA"]!,key+"s");

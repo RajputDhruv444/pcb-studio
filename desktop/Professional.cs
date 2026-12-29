@@ -77,8 +77,16 @@ internal sealed partial class Studio
         string common=Path.Combine(profile,"kicad_common.json");
         if(!File.Exists(common))
             File.WriteAllText(common,JsonSerializer.Serialize(new {
-                meta=new {filename="kicad_common.json",version=3}
+                meta=new {filename="kicad_common.json",version=3},
+                do_not_show_again=new {data_collection_prompt=true,update_check_prompt=true}
             }));
+        // Use KiCad's fallback canvas on first launch, including GPU-less systems.
+        foreach(var (app,version) in new[]{("eeschema",3),("pcbnew",5),("gerbview",0)}) {
+            string options=Path.Combine(profile,app+".json");
+            if(!File.Exists(options)) File.WriteAllText(options,JsonSerializer.Serialize(new {
+                meta=new {version}, graphics=new {canvas_type=2}
+            }));
+        }
         string settings=Path.Combine(profile,"kicad.json");
         if(!File.Exists(settings))
             File.WriteAllText(settings,JsonSerializer.Serialize(new {
@@ -87,6 +95,7 @@ internal sealed partial class Studio
             }));
         var start=new ProcessStartInfo(Path.Combine(bin,exe)){UseShellExecute=false,WorkingDirectory=bin};
         start.Environment["KICAD_CONFIG_HOME"]=config;
+        start.Environment["KICAD_CACHE_HOME"]=Path.Combine(config,"Cache");
         start.Environment["KICAD9_SYMBOL_DIR"]=Path.Combine(data,"symbols");
         start.Environment["KICAD9_FOOTPRINT_DIR"]=Path.Combine(data,"footprints");
         start.Environment["KICAD9_3DMODEL_DIR"]=Path.Combine(data,"3dmodels");
