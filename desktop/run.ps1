@@ -17,12 +17,42 @@ if ($env:STUDIO_TEST_LAUNCH -eq '1') {
  return
 }
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp desktop/setup.iss
+$cad=(Get-FileHash bundle/cad/bin/kicad-cli.exe).Hash
+$py=(Get-FileHash bundle/cad/bin/python.exe).Hash
+$route=(Get-FileHash bundle/router/freerouting-cli.exe).Hash
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DUpdateOnly "/DCadHash=$cad" "/DPyHash=$py" "/DRouteHash=$route" desktop/setup.iss
 7z a -tzip -mx=3 out/PCB-Studio-Portable-x64.zip .\bundle\* -bso0
 7z x out/PCB-Studio-Portable-x64.zip -oportable -bso0
 Test-Window "$pwd\portable\PCB-Studio.exe"
 $dir="$pwd\Installed"
+$update="$pwd\out\PCB-Studio-Update-x64.exe"
+$bad=Start-Process $update -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" -PassThru -Wait
+if(!$bad.ExitCode -or (Test-Path "$dir\PCB-Studio.exe")){throw "Update accepted missing installation"}
 foreach($iteration in 1,2){
+ if($iteration -eq 1){
  Invoke-Checked "$pwd\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" 300
+ } else {
+   # Rebuild the previous host and UI over the common runtime baseline.
+   git archive --format zip -o previous.zip fb0e074cd434fda88cb26fde2245b39a74170c12
+   Expand-Archive previous.zip -DestinationPath previous
+   Push-Location previous
+   try {
+     dotnet publish desktop/Studio.csproj -c Release -r win-x64 --self-contained true -o $dir -p:DebugType=None
+     npm ci --no-audit --no-fund
+     npm run build
+     Copy-Item dist/* "$dir/ui" -Force -Recurse
+     Copy-Item *.py "$dir/worker" -Force
+   } finally {Pop-Location}
+   if((Get-Item "$dir/PCB-Studio.exe").VersionInfo.FileVersion -notlike '0.2.0*'){throw "Missing old host"}
+   Test-Window "$dir\PCB-Studio.exe"
+   $index=(Get-FileHash "$dir/worker/libraries.sqlite").Hash
+   Invoke-Checked $update "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" 300
+   $env:STUDIO_EXPECT_RECOVERY="1"
+   foreach($file in 'PCB-Studio.exe','PCB-Studio.dll','ui/index.html','worker/engine.py','worker/sheet.py'){
+     if((Get-FileHash "$dir/$file").Hash -ne (Get-FileHash "bundle/$file").Hash){throw "Update mismatch $file"}
+   }
+   if((Get-FileHash "$dir/worker/libraries.sqlite").Hash -ne $index){throw "Library changed"}
+ }
  $shortcut=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'PCB Studio.lnk'
  $target=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
  if($target -ne "$dir\PCB-Studio.exe"){throw "Invalid shortcut $target"}

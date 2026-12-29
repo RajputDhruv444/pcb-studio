@@ -1,6 +1,7 @@
 name: Windows x64
 on:
   push:
+    paths-ignore: ['**/*.md', 'docs/**']
     branches: [dev/pcb-studio-mvp]
   workflow_dispatch:
 permissions:
@@ -11,6 +12,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -44,8 +47,51 @@ jobs:
           catch { Write-Host "::error::$($_.Exception.Message) $(($_.ScriptStackTrace -split "\r?\n") -join ' ') $((Get-Content "$env:LOCALAPPDATA/PCB Studio/studio.log" -Tail 8 -ErrorAction SilentlyContinue) -join ' ')"; exit 1 }
       - uses: actions/upload-artifact@v6
         with:
-          name: PCB-Studio-Windows-x64-review
-          path: out/
+          name: PCB-Studio-Setup-x64
+          path: |
+            out/PCB-Studio-Setup-x64.exe
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-Update-x64
+          path: |
+            out/PCB-Studio-Update-x64.exe
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-Portable-x64
+          path: |
+            out/PCB-Studio-Portable-x64.zip
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-source
+          path: |
+            out/PCB-Studio-source.zip
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-upstream
+          path: |
+            out/*-source.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PCB-Studio-checksums-notices
+          path: |
+            out/SHA256SUMS.txt
+            out/THIRD_PARTY.md
+            bundle/Notices/
           retention-days: 14
           if-no-files-found: error
           compression-level: 0

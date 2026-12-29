@@ -2,7 +2,7 @@ type Channel = {
   postMessage: (v: unknown) => void;
   addEventListener: (key: string, f: (e: MessageEvent) => void) => void;
 };
-const native = (window as unknown as { chrome?: { webview?: Channel } }).chrome
+export const native = (window as unknown as { chrome?: { webview?: Channel } }).chrome
   ?.webview;
 const tasks = new Map<string, (value: Response) => void>();
 native?.addEventListener("message", ({ data }) => {

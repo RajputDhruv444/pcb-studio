@@ -2,7 +2,7 @@ import { Sheet, draft } from "./Sheet";
 import { Projects, Materials } from "./Projects";
 import { Lab } from "./Lab";
 import { Library } from "./Library";
-import { request } from "./bridge";
+import { native, request } from "./bridge";
 import React, { useEffect, useState as state } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -227,7 +227,34 @@ function App() {
       className={light ? "light" : ""}
     >
       <header>
-        <strong title="PCB Studio 0.2.0 · MIT">◈　PCB Studio</strong>
+        <strong title="MIT · Engineering preview">◈　PCB Studio 0.3.0</strong>
+        {native && (
+          <button
+            onClick={async () => {
+              if (
+                !confirm(
+                  "Check GitHub for public release information? Only a request for release metadata will be sent. Updates are manual.",
+                )
+              )
+                return;
+              try {
+                const data = await (
+                  await request({ action: "updates" })
+                ).json();
+                alert(
+                  "Installed preview 0.3.0 · Manual updates only\nGitHub metadata is informational. Verify packages independently.\n" +
+                    (data.message || data.error),
+                );
+              } catch {
+                alert(
+                  "Update check unavailable. The local app remains usable.",
+                );
+              }
+            }}
+          >
+            Check for updates
+          </button>
+        )}
         <span>{name}</span>
         <i />
         <button

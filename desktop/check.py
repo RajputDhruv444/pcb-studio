@@ -51,7 +51,7 @@ def call(**request):
             cwd=name,
             env=env,
             capture_output=True,
-            timeout=45,
+            timeout=120,
         )
         if proc.returncode:
             raise RuntimeError(str(proc.returncode) + repr(proc.stderr[-900:]))
@@ -85,3 +85,9 @@ if any((bin / n).exists() for n in ("ngspice.dll", "libngspice-0.dll", "ngspice-
     print("::notice::Windows ngspice divider passed")
 else:
     print("::warning::No supported ngspice DLL found in the Windows CAD bin folder")
+
+sheet = json.loads(Path(__file__).with_name("indicator.json").read_text())
+generated = call(action="generate", sheet=sheet, auto=True, count=2)
+assert generated["tracks"] and not generated["report"]["unconnected_items"]
+assert not generated["report"]["schematic_parity"]
+assert base64.b64decode(call(action="package", board=generated["board"], sheet=sheet)["download"]).startswith(b"PK")

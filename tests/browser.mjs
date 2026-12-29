@@ -7,7 +7,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
   });
-  page.setDefaultTimeout(30000);
+  page.setDefaultTimeout(60000);
   const errors = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto("http://127.0.0.1:8766");

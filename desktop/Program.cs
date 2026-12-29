@@ -28,7 +28,7 @@ internal sealed class Studio : Form
     Studio(bool verify)
     {
         test=verify;
-        Text = "PCB Studio   /   0.2.0";
+        Text = "PCB Studio   /   0.3.0";
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         WindowState=FormWindowState.Maximized;
         MinimumSize=new Size(1024,640);
@@ -48,6 +48,14 @@ internal sealed class Studio : Form
     {
         try {
             Log("Starting window");
+            try { CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+            catch (WebView2RuntimeNotFoundException) {
+                if(!test && MessageBox.Show("PCB Studio requires WebView2. Open Microsoft’s Evergreen Runtime download page? Install the runtime and reopen PCB Studio.", "Missing WebView2", MessageBoxButtons.YesNo)==DialogResult.Yes)
+                    Process.Start(new ProcessStartInfo("https://developer.microsoft.com/microsoft-edge/webview2/"){UseShellExecute=true});
+                Environment.ExitCode=1;
+                Close();
+                return;
+            }
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Home,test?"Verification":"Profile"));
             await view.EnsureCoreWebView2Async(env);
             var web=view.CoreWebView2;
@@ -74,7 +82,14 @@ internal sealed class Studio : Form
             if(test) {
                 for(int i=0;i<120;i++){
                     string ready=await web.ExecuteScriptAsync("!!document.querySelector('section svg') && document.body.textContent.includes('Findings') && localStorage.getItem('pcb.v1')?.includes('(kicad_pcb') === true");
-                    if(ready=="true" && workers.Count==0){Log("Verified workspace and board import");Close();return;}
+                    if(ready=="true" && workers.Count==0){
+                        if(Environment.GetEnvironmentVariable("STUDIO_EXPECT_RECOVERY")=="1" &&
+                           await web.ExecuteScriptAsync("document.body.innerText.includes('Recovered board')")!="true")
+                            throw new Exception("Missing prior workspace after update");
+                        Log("Verified workspace and board import");
+                        Close();
+                        return;
+                    }
                     await Task.Delay(500);
                 }
                 string state=await web.ExecuteScriptAsync("JSON.stringify([document.readyState,location.href,document.body.innerText.slice(-400),!!window.chrome?.webview])");
@@ -102,6 +117,27 @@ internal sealed class Studio : Form
             string body=m.GetProperty("body").GetString()!;
             if(Encoding.UTF8.GetByteCount(body)>6000000 || workers.Count>=3 || workers.ContainsKey(id))
                 throw new Exception("Busy or oversized request");
+            if(body=="{\"action\":\"updates\"}") {
+                using var http=new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler {
+                    AllowAutoRedirect=false, UseCookies=false
+                }) {Timeout=TimeSpan.FromSeconds(10), MaxResponseContentBufferSize=524288};
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("PCB-Studio/0.3.0");
+                using var response=await http.GetAsync("https://api.github.com/repos/RajputDhruv444/pcb-studio/releases/latest");
+                if(response.StatusCode==System.Net.HttpStatusCode.NotFound){
+                    Reply(id,JsonSerializer.Serialize(new {message="No public stable release found."}),200);
+                    return;
+                }
+                response.EnsureSuccessStatusCode();
+                using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                var release=doc.RootElement;
+                if(release.GetProperty("draft").GetBoolean() || release.GetProperty("prerelease").GetBoolean() ||
+                   !Version.TryParse(release.GetProperty("tag_name").GetString()?.TrimStart('v'),out var latest))
+                    throw new Exception("Unrecognized release metadata");
+                var notes=release.GetProperty("body").GetString() ?? "";
+                var info=latest>new Version(0,3,0)?"New version available":"Latest stable release";
+                Reply(id,JsonSerializer.Serialize(new {message=$"{info} {latest}\n{notes[..Math.Min(notes.Length,1600)]}"}),200);
+                return;
+            }
             temp=Directory.CreateTempSubdirectory("PCBStudio-").FullName;
             File.WriteAllText(Path.Combine(temp,"input.json"),body);
             string bin=Path.Combine(Root,"cad","bin");

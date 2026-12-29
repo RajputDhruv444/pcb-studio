@@ -1,6 +1,13 @@
 # Windows desktop preview
 
-Use the **Windows x64** workflow on dev/pcb-studio-mvp. Select a successful run in the [Actions list](https://github.com/RajputDhruv444/pcb-studio/actions/workflows/windows.yml) and download **PCB-Studio-Windows-x64-review** from Artifacts while signed in. These are temporary unsigned test builds. Do not bypass SmartScreen, Defender or organizational controls. Obtain a trusted build if your system blocks it.
+Use the **Windows x64** workflow on dev/pcb-studio-mvp. Select a successful run in the [Actions list](https://github.com/RajputDhruv444/pcb-studio/actions/workflows/windows.yml) and download **PCB-Studio-Setup-x64**, **PCB-Studio-Update-x64** or **PCB-Studio-Portable-x64**, plus **PCB-Studio-checksums-notices** from Artifacts while signed in. These are temporary unsigned test builds. Do not bypass SmartScreen, Defender or organizational controls. Obtain a trusted build if your system blocks it.
+
+## 0.3.0 manual preview upgrade
+
+1. Keep your previous installer and export the working board and each important revision. Exit Studio. Back up your project files and the closed app’s entire `%LOCALAPPDATA%\PCB Studio` folder, including Profile. Store backups outside the installation directory.
+2. For a matching installed 0.2.0 preview, extract **PCB-Studio-Update-x64** and run PCB-Studio-Update-x64.exe only if you trust the build provenance. Choose the existing installation directory. No uninstall is needed. The updater checks the installed version, uninstaller and library index presence and hashes the CLI, Python executable and router against the build baseline. It reuses the CAD tree, router, installed Python dependencies and library index. These checks cannot authenticate the update or validate all dependencies.
+3. Launch from the existing shortcut. Check the title for 0.3.0, confirm the recovered board, revisions and inventory, then save a separate project copy. If the update is rejected or interrupted, close Studio and repair using a trusted full installer in the same directory. For rollback use the previous full installer in a clean program directory and restore a copy of your backup with Studio closed. Preserve any newer projects separately. Automatic rollback and interrupted-update recovery are unverified. Portable users should extract a fresh portable build in a separate folder.
+4. **Check for updates** requests public stable release metadata from GitHub only after confirmation. It sends no project content. Offline use needs no check. Release notes are untrusted text. No signed manifest or trusted update key is configured. There is no executable download, automatic install or restart. CI artifacts are temporary review builds, separate from public releases.
 
 ## Installation
 
