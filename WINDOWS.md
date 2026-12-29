@@ -1,5 +1,7 @@
 # Windows desktop preview
 
+**Native integration in progress.** See the [current checkpoint](NATIVE_INTEGRATION.md) and [distribution review](REDISTRIBUTION.md). The 0.3.0 instructions and downloads below refer to the earlier preview. This branch has no approved 1.0 installer.
+
 Use the **Windows x64** workflow on dev/pcb-studio-mvp. Select a successful run in the [Actions list](https://github.com/RajputDhruv444/pcb-studio/actions/workflows/windows.yml) and download **PCB-Studio-Setup-x64**, **PCB-Studio-Update-x64** or **PCB-Studio-Portable-x64**, plus **PCB-Studio-checksums-notices** from Artifacts while signed in. These are temporary unsigned test builds. Do not bypass SmartScreen, Defender or organizational controls. Obtain a trusted build if your system blocks it.
 
 ## 0.3.0 manual preview upgrade

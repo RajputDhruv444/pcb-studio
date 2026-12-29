@@ -1,5 +1,7 @@
 # 0.3.0 advanced preview checkpoint
 
+**Native integration in progress.** See the [current checkpoint](NATIVE_INTEGRATION.md) and [distribution review](REDISTRIBUTION.md). The 0.3.0 instructions and downloads below refer to the earlier preview. This branch has no approved 1.0 installer.
+
 The baseline is fb0e074 on dev/pcb-studio-mvp. [PR 1](https://github.com/RajputDhruv444/pcb-studio/pull/1) remains a draft against main. The user confirmed the 0.2.0 installer launched on one laptop. The current preview needs separate laptop acceptance. See the [65-row parity matrix](KICAD_FEATURE_PARITY.md), [workflow](docs/USER_GUIDE.md) and [Windows migration guide](WINDOWS.md).
 
 ## Delivered in this iteration

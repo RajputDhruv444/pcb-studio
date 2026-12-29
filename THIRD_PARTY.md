@@ -1,5 +1,7 @@
 # Third-party notices
 
+**Native integration in progress.** See the [current checkpoint](NATIVE_INTEGRATION.md) and [distribution review](REDISTRIBUTION.md). The 0.3.0 instructions and downloads below refer to the earlier preview. This branch has no approved 1.0 installer.
+
 Original PCB Studio code retains the repository MIT license. Dependencies have independent licenses. Setup obtains tools separately. No permission to relicense those tools is implied.
 
 | Dependency | Terms and use |
