@@ -7,7 +7,7 @@ internal sealed partial class Studio
     bool professional;
     static readonly string[] ProjectFiles = {
         "board.kicad_pro", "board.kicad_sch", "board.kicad_pcb",
-        "basic.pcbstudio", "report.json", "erc.json", "nets.xml"
+        "report.json", "erc.json", "nets.xml"
     };
 
     static string PublishProject(string job, string parent)
@@ -18,6 +18,8 @@ internal sealed partial class Studio
         Directory.CreateDirectory(stage);
         foreach (string file in ProjectFiles)
             File.Copy(Path.Combine(job, file), Path.Combine(stage, file));
+        string snapshot=File.Exists(Path.Combine(job,"DRAFT.txt"))?"DRAFT.txt":"basic.pcbstudio";
+        File.Copy(Path.Combine(job,snapshot),Path.Combine(stage,snapshot));
         Directory.Move(stage, target); // same filesystem, refuses an existing destination
         return Path.Combine(target, "board.kicad_pro");
     }
@@ -84,7 +86,7 @@ internal sealed partial class Studio
         foreach(var (app,version) in new[]{("eeschema",3),("pcbnew",5),("gerbview",0)}) {
             string options=Path.Combine(profile,app+".json");
             if(!File.Exists(options)) File.WriteAllText(options,JsonSerializer.Serialize(new {
-                meta=new {version}, graphics=new {canvas_type=2}
+                meta=new {version}, graphics=new {canvas_type=2}, system=new {first_run_shown=true}
             }));
         }
         string settings=Path.Combine(profile,"kicad.json");
@@ -109,7 +111,7 @@ internal sealed partial class Studio
     {
         string? project=null;
         if(job!=null) {
-            using var folder=new FolderBrowserDialog{Description="Create a new checked project under this folder",UseDescriptionForTitle=true};
+            using var folder=new FolderBrowserDialog{Description="Create a new working project under this folder",UseDescriptionForTitle=true};
             if(folder.ShowDialog(this)!=DialogResult.OK) return "Cancelled";
             project=PublishProject(job,folder.SelectedPath);
             tool="manager";
@@ -134,6 +136,11 @@ internal sealed partial class Studio
         if(child.ExitCode!=0) throw new IOException("Native tool exited with code "+child.ExitCode+". Check "+project);
         return project==null?"Tool closed":"Closed "+project+". Basic still contains the independent snapshot.";
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr GetLastActivePopup(IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr handle,System.Text.StringBuilder text,int capacity);
 
     // Invoked only under --verify on a disposable CI fixture.
     static async Task VerifySuite()
@@ -170,8 +177,24 @@ internal sealed partial class Studio
                 Log(tool+" window "+title);
                 if(title.Length==0 || (expectsProject && !title.Contains("board",StringComparison.OrdinalIgnoreCase)))
                     throw new Exception(tool+" project window unavailable: "+title);
-                child.CloseMainWindow();
-                await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                // A title can appear before the canvas is ready to accept WM_CLOSE.
+                await Task.Delay(2000);
+                child.WaitForInputIdle(5000);
+                child.Refresh();
+                if(!child.Responding) throw new Exception(tool+" is unresponsive");
+                IntPtr window=child.MainWindowHandle;
+                bool closing=false;
+                for(int i=0;i<30 && !child.HasExited;i++) {
+                    if(!closing) closing=child.CloseMainWindow();
+                    await Task.Delay(500);
+                    child.Refresh();
+                }
+                if(!child.HasExited) {
+                    var caption=new System.Text.StringBuilder(256);
+                    GetWindowText(GetLastActivePopup(window),caption,caption.Capacity);
+                    throw new Exception(tool+" close timed out, requested="+closing+" active window="+caption);
+                }
+                if(child.ExitCode!=0) throw new Exception(tool+" exited "+child.ExitCode);
             } finally {Stop(child);}
         }
     }

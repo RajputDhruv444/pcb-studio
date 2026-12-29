@@ -56,6 +56,11 @@ begin
   if not MatchesFile('cad\bin\kicad-cli.exe', '{#CadHash}') then exit;
   if not MatchesFile('cad\bin\python.exe', '{#PyHash}') then exit;
   if not MatchesFile('router\freerouting-cli.exe', '{#RouteHash}') then exit;
+  if not FileExists(ExpandConstant('{app}\cad\bin\kicad.exe')) then exit;
+  if not FileExists(ExpandConstant('{app}\cad\bin\eeschema.exe')) then exit;
+  if not FileExists(ExpandConstant('{app}\cad\bin\pcbnew.exe')) then exit;
+  if not FileExists(ExpandConstant('{app}\cad\bin\gerbview.exe')) then exit;
+  if not FileExists(ExpandConstant('{app}\cad\bin\pcb_calculator.exe')) then exit;
   Result := '';
 end;
 #endif

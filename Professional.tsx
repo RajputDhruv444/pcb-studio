@@ -83,6 +83,16 @@ export function Professional({
             <button onClick={() => launch("gerber")}>Gerber viewer</button>
             <button onClick={() => launch("calculator")}>PCB calculator</button>
           </div>
+          <h3>Module drafts · not for fabrication</h3>
+          <div>
+            <button onClick={() => launch("esp32")}>ESP32-WROOM-32E</button>
+            <button onClick={() => launch("esp32s3")}>ESP32-S3-WROOM-1</button>
+          </div>
+          <p>
+            Creates a matching symbol and footprint with antenna keepout.
+            Unwired module only. Design the supply, boot and programming
+            circuits. Resolve ERC and DRC findings before use.
+          </p>
         </fieldset>
         <p role="status">{note}</p>
         <p>

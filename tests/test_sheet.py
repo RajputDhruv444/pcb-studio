@@ -143,3 +143,25 @@ def test_professional_handoff(tmp_path):
         tmp_path / "board.kicad_pcb",
         dict(os.environ, KICAD9_3DMODEL_DIR=str(root / "models")),
     )
+
+
+def test_native_module_starters(tmp_path):
+    import subprocess, sys
+    from app import root
+
+    for action, pins in [("esp32", 39), ("esp32s3", 41)]:
+        folder = tmp_path / action
+        folder.mkdir()
+        (folder / "input.json").write_text(json.dumps(dict(action=action)))
+        subprocess.run(
+            [sys.executable, str(root / "engine.py")],
+            cwd=folder,
+            check=True,
+            timeout=120,
+        )
+        result = json.loads((folder / "result.json").read_bytes())
+        assert result.get("pins") == pins and result["erc"] > 0, result
+        assert not json.loads((folder / "report.json").read_bytes())["schematic_parity"]
+        assert (folder / "board.kicad_pro").is_file()
+        assert "keepout" in (folder / "board.kicad_pcb").read_text()
+        assert "NOT FOR FABRICATION" in (folder / "DRAFT.txt").read_text()

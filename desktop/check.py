@@ -143,3 +143,7 @@ import runpy
 runpy.run_path("tests/assembly.py")["check_assembly"](
     bin / "kicad-cli.exe", Path("native-fixture/board.kicad_pcb"), env
 )
+
+for starter, pins in [("esp32", 39), ("esp32s3", 41)]:
+    result = call(action=starter)
+    assert result["pins"] == pins and result["erc"] > 0

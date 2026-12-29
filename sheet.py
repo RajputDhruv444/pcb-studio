@@ -90,8 +90,11 @@ def validate_sheet(q):
 
 
 def compile_sheet(sheet, run):
-    checked = validate_sheet(sheet)
-    root = uuid5(NAMESPACE_URL, "pcb-studio/" + str(sheet["id"])[:64])
+    return _emit(sheet["id"], validate_sheet(sheet), run)
+
+
+def _emit(identity, checked, run, *, unwired=False):
+    root = uuid5(NAMESPACE_URL, "pcb-studio/" + str(identity)[:64])
     defs = {}
     objects = []
     expected = {}
@@ -117,6 +120,8 @@ def compile_sheet(sheet, run):
         objects.append(
             f'(symbol (lib_id "{key}")(at {x:.4f} {y:.4f} {angle}){mirror}(unit 1)(in_bom yes)(on_board yes)(uuid "{sid}"){fields}{numbers}(instances(project "board"(path "/{root}"(reference "{ref}")(unit 1)))))'
         )
+        if unwired:
+            continue
         for dx, dy, orientation, num in pins:
             dx, dy = float(dx), -float(dy)
             for _ in range(angle // 90):
@@ -136,7 +141,7 @@ def compile_sheet(sheet, run):
         encoding="utf8",
     )
     _, actual = read_nets(run)
-    if expected != actual:
+    if not unwired and expected != actual:
         raise ValueError(
             "KiCad topology differs. Separate overlapping pins and check orientations."
         )
@@ -232,3 +237,62 @@ def import_copy(raw, run):
     sheet = dict(version=1, id=str(uuid4()), parts=parts, w=80, h=55)
     compile_sheet(sheet, run)
     return dict(sheet=sheet)
+
+
+def module_draft(action, run, cli):
+    """Native-only, deliberately unfinished. Never call the fabrication pipeline."""
+    name, count, edge = {
+        "esp32": ("ESP32-WROOM-32E", 39, 9.8),
+        "esp32s3": ("ESP32-S3-WROOM-1", 41, 6.75),
+    }[action]
+    key = "RF_Module:" + name
+    f, d, symbol, pins = part_spec(key, "")
+    if len(pins) != count or not any(z.GetIsRuleArea() for z in f.Zones()):
+        raise ValueError("Unexpected module or missing antenna keepout")
+    part = dict(key=key, ref="U1", value=name, x=500, y=360)
+    root, _, nets, issues = _emit(
+        uuid4(), [(part, f, d, symbol, pins)], run, unwired=True
+    )
+    if set(nets) != {("U1", str(i)) for i in range(1, count + 1)}:
+        raise ValueError("Missing module pin in KiCad XML")
+    board = blank(dict(w=60, h=60))
+    f.SetReference("U1")
+    f.SetValue(name)
+    f.SetFPID(p.LIB_ID(*d["fp"].split(":", 1)))
+    f.SetPath(p.KIID_PATH("/" + str(uuid5(root, "U1"))))
+    f.SetPosition(pt(50, 20 + edge))
+    board.Add(f)
+    for pad in f.Pads():
+        number = pad.GetNumber()
+        if not number:
+            continue
+        pin = next(i for i in d["pins"] if i[0] == number)
+        pad.SetPinFunction(pin[1])
+        pad.SetPinType(pin[2])
+        # KiCad XML unescapes literal slashes in pin names.
+        label = nets["U1", number].replace("/", "{slash}")
+        item = board.FindNet(label)
+        if not item:
+            item = p.NETINFO_ITEM(board, label)
+            board.Add(item)
+        pad.SetNet(item)
+    if not p.SaveBoard("board.kicad_pcb", board):
+        raise ValueError("Could not save module")
+    cli("drc", "--schematic-parity", "--format", "json", "-o", "report.json")
+    report = json.loads(Path("report.json").read_bytes())
+    if report["schematic_parity"]:
+        raise ValueError("Module schematic and board differ")
+    Path("DRAFT.txt").write_text(
+        f"{name} U1 only. NOT FOR FABRICATION. {len(issues)} ERC and {len(report['violations'])} DRC findings.\n"
+        "Review ERC and DRC reports. Design power, decoupling, EN, boot straps, programming and interfaces. "
+        "Verify antenna clearance, thermal pad, drill rules and all connections with the exact manufacturer data sheet. "
+        "Apply schematic changes with F8. No connectivity or RF qualification is implied.",
+        encoding="utf8",
+    )
+    return dict(
+        ready=True,
+        module=name,
+        pins=count,
+        erc=len(issues),
+        drc=len(report["violations"]),
+    )

@@ -126,11 +126,11 @@ internal sealed partial class Studio : Form
             using var request=JsonDocument.Parse(body);
             string? action=request.RootElement.TryGetProperty("action",out var op)?op.GetString():null;
             if(professional) throw new IOException("Finish the native session first.");
-            if(action is "manager" or "gerber" or "calculator" or "professional") {
+            if(action is "manager" or "gerber" or "calculator" or "professional" or "esp32" or "esp32s3") {
                 if(workers.Count!=0) throw new IOException("Wait for the active job.");
                 professional=ownsSession=true;
                 await Task.Yield();
-                if(action!="professional") {
+                if(action is "manager" or "gerber" or "calculator") {
                     var note=await OpenNative(action,null);
                     Reply(id,JsonSerializer.Serialize(new {note}),200);
                     return;

@@ -80,6 +80,10 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    if q.get("action") in ("esp32", "esp32s3"):
+        from sheet import module_draft
+
+        return module_draft(q["action"], run, cli)
     generated = q.get("action") == "generate"
     if q.get("action") == "library":
         from catalog import search, resolve
