@@ -1,3 +1,7 @@
+import { Desk, Home, Robotics } from "./Desk";
+import { Drill } from "./Drill";
+import { Firmware } from "./Firmware";
+import { Designer } from "./DesignTools";
 import { Professional } from "./Professional";
 import { Sheet, draft } from "./Sheet";
 import { Projects, Materials } from "./Projects";
@@ -210,10 +214,54 @@ function App() {
   const [x, y, w, h] = b?.box || [0, 0, 40, 25],
     f = b?.parts.find((p) => p.ref === sel),
     issues = b ? [...b.report.violations, ...b.report.unconnected_items] : [];
+  const [left, setLeft] = state(214),
+    [right, setRight] = state(284),
+    [consoleOpen, showLog] = state(false);
+  const cursor = React.useRef<HTMLSpanElement>(null);
+  function go(id: string) {
+    if (id === "Import")
+      return document
+        .querySelector<HTMLInputElement>('header input[type="file"]')
+        ?.click();
+    if (id === "Save") {
+      if (b) save("studio.kicad_pcb", b.board);
+      return;
+    }
+    if (id === "Professional")
+      return document
+        .querySelector<HTMLButtonElement>("header button")
+        ?.click();
+    if (id === "Left") return setLeft(left ? 0 : 214);
+    if (id === "Right") return setRight(right ? 0 : 284);
+    open(id);
+    tool("select");
+    begin(undefined);
+    if (!right) setRight(284);
+  }
+  function grip(start: boolean) {
+    return (
+      <div
+        className={"grip " + (start ? "west" : "east")}
+        role="separator"
+        aria-label={start ? "Projects width" : "Inspector width"}
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            if (start) setLeft(Math.max(175, Math.min(320, e.clientX)));
+            else
+              setRight(
+                Math.max(225, Math.min(390, window.innerWidth - e.clientX)),
+              );
+          }
+        }}
+      />
+    );
+  }
   const color = (l: string) =>
     l === "F.Cu" ? "#ff8062" : l === "B.Cu" ? "#56abff" : "#b596ff";
   return (
     <main
+      style={{ gridTemplateColumns: left + "px minmax(0,1fr) " + right + "px" }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={async (e) => {
         e.preventDefault();
@@ -227,8 +275,9 @@ function App() {
       }}
       className={light ? "light" : ""}
     >
+      <Desk go={go} />
       <header>
-        <strong title="MIT · Engineering preview">◈　PCB Studio 0.3.0</strong>
+        <strong title="MIT · Engineering preview">◈　PCB Studio</strong>
         <Professional board={b?.board} busy={!!busy} />
         {native && (
           <button
@@ -292,7 +341,29 @@ function App() {
           ↓ Save PCB
         </button>
       </header>
-      <aside className="projects">
+      <aside hidden={!left} className="projects">
+        <h3>Workspace</h3>
+        <div className="switcher">
+          {[
+            "Home",
+            "AI Designer",
+            "Firmware Lab",
+            "Robotics",
+            "Digital Logic",
+            "CNC Milling",
+          ].map((s, i) => (
+            <button
+              className={s === tab ? "active" : ""}
+              key={s}
+              onClick={() => go(s)}
+            >
+              <span aria-hidden="true">
+                {["⌂", "✧", "▣", "⚙", "⊞", "◎"][i]}
+              </span>
+              {s}
+            </button>
+          ))}
+        </div>
         <h3>Projects</h3>
         {b && (
           <Projects
@@ -399,6 +470,8 @@ function App() {
           ))}
       </aside>
       <section>
+        {grip(true)}
+        {grip(false)}
         <nav>
           {[
             "Sheet",
@@ -438,7 +511,21 @@ function App() {
             Fit
           </button>
         </nav>
-        {tab === "Sheet" ? (
+        {tab === "Home" ? (
+          <Home go={go} />
+        ) : tab === "Robotics" ? (
+          <Robotics go={go} />
+        ) : tab === "Firmware Lab" ? (
+          <Firmware />
+        ) : tab === "Digital Logic" || tab === "AI Designer" ? (
+          <Designer
+            key={tab}
+            logic={tab === "Digital Logic"}
+            open={() => go("Sheet")}
+          />
+        ) : tab === "CNC Milling" && b ? (
+          <Drill key={b.board} board={b.board} save={save} />
+        ) : tab === "Sheet" ? (
           <Sheet
             selected={sel}
             pick={pick}
@@ -491,6 +578,14 @@ function App() {
               e.currentTarget.setPointerCapture(e.pointerId)
             }
             onPointerMove={(e) => {
+              const matrix = e.currentTarget.getScreenCTM();
+              if (matrix && cursor.current) {
+                const m = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+                  matrix.inverse(),
+                );
+                cursor.current.textContent =
+                  m.x.toFixed(2) + "  /  " + m.y.toFixed(2) + " mm";
+              }
               if (e.buttons && op === "select") {
                 const k = e.currentTarget.getScreenCTM()!.a;
                 move([pan[0] - e.movementX / k, pan[1] - e.movementY / k]);
@@ -624,14 +719,39 @@ function App() {
             {err} ×
           </button>
         )}
+        {consoleOpen && (
+          <div className="diagnostics">
+            <button onClick={() => showLog(false)}>Close</button>
+            <h3>Board diagnostics · {name}</h3>
+            <p>
+              {busy || "Idle"} {err}
+            </p>
+            {issues.length ? (
+              issues.map((v, i) => (
+                <p key={i}>
+                  {v.severity} · {v.description}
+                </p>
+              ))
+            ) : (
+              <p>{b ? "No board findings in the last check" : "No results"}</p>
+            )}
+          </div>
+        )}
         <footer>
+          <button onClick={() => showLog(!consoleOpen)}>
+            Console · {issues.length}
+          </button>
+          <span ref={cursor} />
+          <span>
+            {side} · grid {grid} mm
+          </span>
           {w.toFixed(2)} × {h.toFixed(2)} mm
           <i />
           {new Set(pins.map((a) => a.net).filter(Boolean)).size} nets ·{" "}
           {b?.tracks.length} tracks & vias · {b?.layers.length} layers
         </footer>
       </section>
-      <aside>
+      <aside hidden={!right}>
         <div id="sheetOptions" />
         {tab === "Library" && (
           <Library
@@ -957,8 +1077,32 @@ function Calc() {
     "Ring mm": 0.2,
     "C µF": 1,
     "Thermal resistance K/W": 50,
+    "C2 µF": 2,
+    "L mH": 10,
+    "Capacity mAh": 1000,
+    "Frequency Hz": 1000,
+    "High time µs": 500,
   });
-  const [s, f, i, a, b, l, w, t, dt, d, r, cap, theta] = Object.values(v);
+  const [
+    s,
+    f,
+    i,
+    a,
+    b,
+    l,
+    w,
+    t,
+    dt,
+    d,
+    r,
+    cap,
+    theta,
+    c2,
+    ind,
+    capacity,
+    freq,
+    high,
+  ] = Object.values(v);
   const R = (0.01724 * l) / (w * t);
   return (
     <>
@@ -984,6 +1128,14 @@ function Calc() {
             "Parallel Ω": (a * b) / (a + b),
             "R1 power W": (s * s) / a,
             "RC time ms": (a * cap) / 1000,
+            "Parallel C µF": cap + c2,
+            "Series C µF": (cap * c2) / (cap + c2),
+            "RC cutoff Hz": 1e6 / (2 * Math.PI * a * cap),
+            "RL cutoff Hz": (1000 * a) / (2 * Math.PI * ind),
+            "555 astable Hz": 1.44e6 / ((a + 2 * b) * cap),
+            "Ideal runtime h": capacity / (i * 1000),
+            "Vacuum wavelength m": 299792458 / freq,
+            "Duty cycle %": high * freq <= 1e6 ? (high * freq) / 10000 : NaN,
             "Stored energy µJ": 0.5 * cap * s * s,
             "R1 rise K": (theta * s * s) / a,
             "Copper Ω": R,
@@ -993,7 +1145,7 @@ function Calc() {
             "Via pad Ø mm": d + 2 * r,
           }).map(([k, n]) => (
             <p key={k}>
-              {k}　<strong>{n > 0 ? n.toPrecision(4) : "Check voltage"}</strong>
+              {k}　<strong>{n > 0 ? n.toPrecision(4) : "Check input"}</strong>
             </p>
           ))}
       <p>20 °C copper, unloaded divider. Estimates only.</p>

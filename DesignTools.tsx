@@ -1,0 +1,229 @@
+/// <reference types="vite/client" />
+import React, { useState } from "react";
+import { request } from "./bridge";
+import type { Drawing } from "./Sheet";
+import source from "./logic/and.v?raw";
+import fixture from "./logic/and.vcd?raw";
+
+function waveforms(vcd: string) {
+  if (typeof vcd !== "string" || vcd.length > 500000)
+    throw Error("Requires VCD under 500 KB");
+  const signals = new Map<
+    string,
+    { name: string; events: [number, string][] }
+  >();
+  let time = 0;
+  for (const line of vcd.split(/\r?\n/)) {
+    const l = line.trim();
+    const match = l.match(/^\$var\s+\S+\s+1\s+(\S+)\s+(\S+)/);
+    if (match && signals.size < 12 && !signals.has(match[1]))
+      signals.set(match[1], { name: match[2], events: [] });
+    if (/^#\d+$/.test(l)) {
+      time = Number(l.slice(1));
+      if (!Number.isSafeInteger(time)) throw Error("Invalid VCD time");
+    }
+    if (/^[01xz]/i.test(l)) signals.get(l.slice(1))?.events.push([time, l[0]]);
+  }
+  if (!time || ![...signals.values()].some((s) => s.events.length))
+    throw Error("No timed scalar signals");
+  return { signals: [...signals.values()], time };
+}
+function Logic({ map }: { map: () => void }) {
+  const [hdl, write] = useState(source),
+    [wave, set] = useState(() => waveforms(fixture)),
+    [name, title] = useState("Icarus 12 · AND testbench"),
+    [err, error] = useState("");
+  const eligible =
+    /^\s*module\s+gate2\s*\(\s*input\s+a\s*,\s*input\s+b\s*,\s*output\s+y\s*\)\s*;\s*assign\s+y\s*=\s*a\s*&\s*b\s*;\s*endmodule\s*$/.test(
+      hdl,
+    );
+  return (
+    <>
+      <h3>Supported Verilog · 2-input AND</h3>
+      <textarea
+        aria-label="Verilog"
+        rows={4}
+        value={hdl}
+        onChange={(e) => write(e.target.value)}
+      />
+      {eligible ? (
+        <>
+          <pre>A B Y 00 → 0 01 → 0 10 → 0 11 → 1</pre>
+          <button onClick={map}>Map to SN74LVC1G08DBVR</button>
+        </>
+      ) : (
+        <p>Only the supplied gate2 assignment can be mapped.</p>
+      )}
+      <h3>Trace · {name}</h3>
+      <label>
+        Open SiliconLab JSON or VCD
+        <input
+          hidden
+          type="file"
+          accept=".json,.vcd"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+              if (f.size > 1000000) throw Error("File exceeds 1 MB");
+              const s = await f.text();
+              set(
+                waveforms(
+                  s.trimStart().startsWith("{") ? JSON.parse(s).vcd : s,
+                ),
+              );
+              title(f.name);
+              error("");
+            } catch (e) {
+              error(String(e));
+            }
+          }}
+        />
+      </label>
+      {err && <b>{err}</b>}
+      <p>
+        Independent recording · 0 to {wave.time} VCD ticks · first 12 scalar
+        signals. Unknown states use the midpoint. No HDL execution in this
+        viewer.
+      </p>
+      {wave.signals.map(({ name, events }, i) => (
+        <div className="trace" key={i}>
+          {name}
+          <svg viewBox="0 0 600 40" preserveAspectRatio="none">
+            <path
+              stroke="#58dbbd"
+              fill="none"
+              d={events
+                .map(
+                  ([t, v], j) =>
+                    (j ? "V" : "M" + (600 * t) / wave.time + " ") +
+                    (v === "1" ? 6 : v === "0" ? 34 : 20) +
+                    "H" +
+                    (600 * (events[j + 1]?.[0] ?? wave.time)) / wave.time,
+                )
+                .join(" ")}
+            />
+          </svg>
+        </div>
+      ))}
+    </>
+  );
+}
+type Proposal = {
+  sheet: Drawing;
+  note: string;
+  issues: { description: string }[];
+};
+export function Designer({
+  logic,
+  open,
+}: {
+  logic: boolean;
+  open: () => void;
+}) {
+  const [text, edit] = useState("5V LED at 5mA"),
+    [d, set] = useState<Proposal>(),
+    [err, error] = useState(""),
+    [busy, wait] = useState(false);
+  async function check(description: string) {
+    wait(true);
+    error("");
+    set(undefined);
+    try {
+      const data = await (
+        await request({ action: "propose", description })
+      ).json();
+      if (!data.sheet) throw Error(data.error || "Unable to generate");
+      set(data);
+    } catch (e) {
+      error(String(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="bench labspace">
+      <h2>{logic ? "Digital Logic" : "AI Designer"}</h2>
+      <fieldset disabled={busy}>
+        {logic ? (
+          <Logic map={() => check("and gate")} />
+        ) : (
+          <>
+            <p>
+              Offline rules · no LLM or external provider. LED supplies 3.3, 5,
+              9 or 12 V and 1–10 mA. Select a pattern to start.
+            </p>
+            <div className="strip">
+              {["5V LED at 5mA", "5V divider", "5V RC filter"].map((s) => (
+                <button
+                  key={s}
+                  onClick={() => {
+                    edit(s);
+                    set(undefined);
+                  }}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <input
+              aria-label="Design description"
+              value={text}
+              onChange={(e) => {
+                edit(e.target.value);
+                set(undefined);
+              }}
+            />
+            <button className="primary" onClick={() => check(text)}>
+              Propose and check ERC
+            </button>
+          </>
+        )}
+      </fieldset>
+      {busy && <p>Checking KiCad pin mappings and electrical rules…</p>}
+      {err && <b>{err}</b>}
+      {d && (
+        <>
+          <h3>KiCad netlist matched · {d.issues.length} ERC findings</h3>
+          <p>{d.note}</p>
+          {d.issues.map((i, n) => (
+            <p key={n}>{i.description}</p>
+          ))}
+          {d.sheet.parts.map((p) => (
+            <article key={p.ref}>
+              <strong>
+                {p.ref} · {p.value}
+              </strong>
+              <p>{p.fp}</p>
+              {Object.entries(p.nets)
+                .map(([k, v]) => k + " → " + v)
+                .join("   /   ")}
+            </article>
+          ))}
+          <button
+            className="primary"
+            onClick={() => {
+              if (
+                !confirm(
+                  "Replace the current Basic sheet? Save your existing project first. The PCB stays independent until you generate it.",
+                )
+              )
+                return;
+              try {
+                localStorage.setItem(
+                  "studio.sheet.v1",
+                  JSON.stringify(d.sheet),
+                );
+                open();
+              } catch (e) {
+                error(String(e));
+              }
+            }}
+          >
+            Review in Sheet
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

@@ -245,3 +245,224 @@ header span {
   color: var(--accent);
   overflow-wrap: anywhere;
 }
+main {
+  grid-template-rows: 31px 52px minmax(0, 1fr);
+  font:
+    13px/1.45 "Segoe UI",
+    system-ui,
+    sans-serif;
+  --bg: #171c22;
+  --line: #313a44;
+  --accent: #59dfc8;
+  --muted: #a2afbf;
+}
+main.light {
+  --bg: #f4f7f9;
+  --line: #ccd5de;
+  --accent: #006b61;
+  --muted: #475b6e;
+}
+button,
+input,
+select,
+label {
+  border-radius: 4px;
+  padding: 6px 10px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.menubar,
+.popup,
+.diagnostics {
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.menubar {
+  grid-column: 1/-1;
+  display: flex;
+  padding-inline: 8px;
+}
+.menubar > div {
+  position: relative;
+}
+.menubar button,
+.switcher button {
+  border-color: transparent;
+  font-size: 12px;
+}
+.menubar button:hover,
+.switcher button:hover,
+.switcher .active,
+nav .active {
+  background: #1eb7a51a;
+  color: var(--accent);
+}
+.popup,
+.diagnostics {
+  position: absolute;
+  z-index: 9;
+  box-shadow: 0 12px 30px #0006;
+  border: 1px solid var(--line);
+  padding: 8px;
+}
+.popup {
+  width: 220px;
+  top: 100%;
+}
+.popup button,
+.popup input {
+  width: 100%;
+}
+.palette {
+  right: 0;
+  max-height: 72vh;
+  overflow: auto;
+}
+.diagnostics {
+  bottom: 44px;
+  left: 0;
+  right: 0;
+  max-height: 35%;
+  overflow: auto;
+}
+.diagnostics button {
+  float: right;
+}
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  z-index: 5;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip:hover {
+  background: #49d8c777;
+}
+.west {
+  left: -3px;
+}
+.east {
+  right: -3px;
+}
+header {
+  padding: 0 14px;
+  white-space: nowrap;
+}
+header strong {
+  font-size: 17px;
+}
+aside {
+  padding: 0 13px;
+}
+aside button,
+aside select,
+aside input {
+  margin: 3px 0;
+}
+.switcher span {
+  color: var(--accent);
+  width: 16px;
+}
+.switcher button {
+  padding: 5px 8px;
+  margin: 1px 0;
+  gap: 9px;
+}
+h3 {
+  margin: 17px 0 8px;
+}
+nav,
+footer {
+  gap: 4px;
+  padding: 7px;
+}
+nav button,
+footer button {
+  font-size: 12px;
+  padding: 5px 7px;
+}
+footer {
+  gap: 11px;
+  font:
+    11px/1.4 ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+.labspace {
+  padding: clamp(16px, 3vw, 42px);
+  background: linear-gradient(145deg, #3898810e, transparent 66%), var(--bg);
+}
+.labspace h2 {
+  font-size: 23px;
+  letter-spacing: -0.5px;
+  margin-top: 0;
+}
+.labspace p {
+  max-width: 80ch;
+}
+.labspace code,
+.labspace pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 13px/1.6 monospace;
+}
+.labspace textarea {
+  display: block;
+  width: 100%;
+  background: #0e161e;
+  color: #aae7d8;
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+.labspace a {
+  color: var(--accent);
+}
+.labgrid,
+.trace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.trace {
+  grid-template-columns: 80px 1fr;
+  height: 42px;
+  overflow: hidden;
+}
+.lamp {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+.lit {
+  background: #60f1c7;
+  box-shadow: 0 0 12px #60f1c780;
+}
+@media (max-width: 1250px) {
+  header span {
+    max-width: 110px;
+  }
+  header {
+    gap: 5px;
+  }
+  header button,
+  header label {
+    font-size: 11px;
+  }
+  nav button {
+    padding: 5px;
+  }
+  header strong {
+    margin-right: 4px;
+  }
+}

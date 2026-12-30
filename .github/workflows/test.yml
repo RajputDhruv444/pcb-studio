@@ -11,7 +11,7 @@ jobs:
       - name: Install Debian tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends ca-certificates curl git chromium python3-venv kicad kicad-symbols kicad-templates kicad-footprints
+          apt-get install -y --no-install-recommends ca-certificates curl git iverilog chromium python3-venv kicad kicad-symbols kicad-templates kicad-footprints
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
@@ -27,3 +27,7 @@ jobs:
           curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8766/ >/dev/null
           node tests/browser.mjs
           node tests/capture.mjs
+          node tests/avr.mjs
+          node tests/desk.mjs
+          iverilog -g2012 -o /tmp/gate logic/and.v logic/testbench.v
+          vvp /tmp/gate

@@ -10,6 +10,7 @@ export function Lab({
   nets: string[];
   save: (name: string, data: string) => void;
 }) {
+  const [fixture, select] = useState("board");
   const [d, result] = useState<Result>(),
     [err, error] = useState(""),
     [waiting, busy] = useState(false),
@@ -32,9 +33,9 @@ export function Lab({
     <div className="bench">
       <h2>Signal lab</h2>
       <p>
-        ngspice · ideal R, L and C with GND. Try the battery monitor with VIN →
-        OUT. Two-pin headers are open terminals. AC uses 1 V. Transient uses a
-        250 Hz pulse.
+        {fixture === "npn"
+          ? "Generic NPN switch test circuit · independent of the PCB. 5 V rail, 1 kΩ collector, 10 kΩ base. Probe collector voltage. Select DC sweep."
+          : "ngspice · ideal R, L and C with GND. Try the battery monitor with VIN → OUT. Two-pin headers are open terminals. AC uses 1 V. Transient uses a 250 Hz pulse."}
       </p>
       <form
         onChange={() => {
@@ -50,6 +51,7 @@ export function Lab({
           try {
             const data = await request({
               board,
+              fixture,
               action: "simulate",
               ...Object.fromEntries(new FormData(e.currentTarget)),
             });
@@ -65,22 +67,31 @@ export function Lab({
         }}
       >
         <fieldset disabled={waiting}>
+          <select
+            aria-label="Circuit model"
+            value={fixture}
+            onChange={(e) => select(e.target.value)}
+          >
+            <option value="board">PCB · passive</option>
+            <option value="npn">NPN switch fixture</option>
+          </select>
           <select aria-label="Analysis" name="mode">
             <option value="op">DC operating point</option>
             <option value="dc">DC sweep</option>
             <option value="ac">AC · 1 Hz – 1 MHz</option>
             <option value="tran">Transient · 5 ms</option>
           </select>
-          {["source", "probe"].map((k) => (
-            <label key={k}>
-              {k}
-              <select name={k} defaultValue={k === "source" ? "VIN" : "OUT"}>
-                {nodes.map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-          ))}
+          {fixture === "board" &&
+            ["source", "probe"].map((k) => (
+              <label key={k}>
+                {k}
+                <select name={k} defaultValue={k === "source" ? "VIN" : "OUT"}>
+                  {nodes.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
           <label>
             V
             <input

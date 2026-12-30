@@ -145,12 +145,19 @@ export function Firmware() {
           value={source}
           onChange={(e) => edit(e.target.value)}
         />
-        <a
-          download="lab.c"
-          href={"data:text/plain;charset=utf-8," + encodeURIComponent(source)}
+        <button
+          onClick={() => {
+            const link = document.createElement("a");
+            link.download = "lab.c";
+            link.href = URL.createObjectURL(
+              new Blob([source], { type: "text/plain" }),
+            );
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          }}
         >
           Export C
-        </a>
+        </button>
       </details>
       <p>
         Execution is isolated from the PCB and SPICE. No bootloader, radio or

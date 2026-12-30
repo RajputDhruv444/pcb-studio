@@ -1,0 +1,62 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || "/usr/bin/chromium",
+});
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+const click = (name) => page.getByRole("button", { name, exact: true }).click();
+page.setDefaultTimeout(60000);
+try {
+  await page.goto("http://127.0.0.1:8766");
+  await page.getByText("Findings · 1").waitFor();
+  for (const [width, height] of [
+    [1366, 768],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  }
+  await page.keyboard.press("Control+k");
+  await page.getByLabel("Find command").fill("Firmware");
+  await page.keyboard.press("Enter");
+  await click("Start");
+  await page.getByText("D13 · HIGH").waitFor();
+  await click("Pause");
+  await page.getByLabel("Firmware example").selectOption("1");
+  await click("Start");
+  await page.getByText("D2 · PD2 button").click();
+  await page.getByText("D13 · HIGH").waitFor();
+  await click("Pause");
+  await page.screenshot({ path: "docs/firmware.png" });
+  await click("Robotics");
+  await click("Arduino_UNO_R3");
+  await page.getByText(/28 · D13/).waitFor();
+  await click("Digital Logic");
+  await click("Map to SN74LVC1G08DBVR");
+  await page.getByText(/KiCad netlist matched/).waitFor();
+  await click("AI Designer");
+  await click("Propose and check ERC");
+  await page.getByText(/KiCad netlist matched/).waitFor();
+  page.once("dialog", (d) => d.accept());
+  await click("Review in Sheet");
+  await page.locator('[data-pin="D1.2"]').waitFor();
+  await click("Generate PCB");
+  await page.getByText("Findings · 0").waitFor();
+  await click("CNC Milling");
+  await click("Inspect drill geometry");
+  await page.getByText(/6 holes/).waitFor();
+  await click("Lab");
+  await page.getByLabel("Circuit model").selectOption("npn");
+  await page.getByLabel("Analysis").selectOption("dc");
+  await click("Simulate");
+  await page.getByText("Probe · 101 samples").waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Workspace acceptance passed");
+} catch (e) {
+  console.log(errors, (await page.locator("body").innerText()).slice(-900));
+  throw e;
+} finally {
+  await browser.close();
+}
