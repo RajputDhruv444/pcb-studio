@@ -174,3 +174,9 @@ assert (
 )
 gate = call(action="propose", description="and gate")
 assert gate["sheet"]
+
+pair = Path("examples/pair/pair.kicad_pcb").read_text()
+pair_report = call(
+    board=pair, action="pair", stem="DATA", minimum=31, maximum=32, skew=0.1
+)["report"]
+assert [v["type"] for v in pair_report["violations"]] == ["length_out_of_range"] * 2

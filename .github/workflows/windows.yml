@@ -96,6 +96,7 @@ jobs:
           name: PCB-Studio-checksums-notices
           path: |
             out/SHA256SUMS.txt
+            out/PAYLOAD.csv
             out/THIRD_PARTY.md
             bundle/Notices/
           retention-days: 14

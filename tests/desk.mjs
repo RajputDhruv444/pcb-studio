@@ -52,6 +52,17 @@ try {
   await page.getByLabel("Analysis").selectOption("dc");
   await click("Simulate");
   await page.getByText("Probe · 101 samples").waitFor();
+  await click("Inspect");
+  await page
+    .locator("header input[type=file]")
+    .setInputFiles("examples/pair/pair.kicad_pcb");
+  await page.getByText("TP4", { exact: true }).first().waitFor();
+  await page.getByText("Pair length and skew").click();
+  await click("Check pair rules");
+  await page.getByText("Pair run · 0 findings · 0 open").waitFor();
+  await page.getByLabel("minimum length (mm)").fill("31");
+  await click("Check pair rules");
+  await page.getByText("Pair run · 2 findings · 0 open").waitFor();
   assert.deepEqual(errors, []);
   console.log("Workspace acceptance passed");
 } catch (e) {

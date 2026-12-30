@@ -1,0 +1,5 @@
+(version 1)
+(rule "pair check"
+ (condition "A.NetName == 'DATA_*'")
+ (constraint length (min 29.9mm) (max 32mm))
+ (constraint skew (max 0.1mm)))

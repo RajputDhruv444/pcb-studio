@@ -252,7 +252,7 @@ def main(q):
             raise ValueError("Save failed")
         raw = file.read_text()
         b = p.LoadBoard(str(file))
-    elif action not in ("inspect", "package", "exchange", "professional"):
+    elif action not in ("inspect", "package", "exchange", "professional", "pair"):
         raise ValueError("Unknown operation")
     if action == "professional":
         from catalog import base
@@ -260,6 +260,10 @@ def main(q):
         template = json.loads((base / "template/kicad.kicad_pro").read_bytes())
         template["meta"]["filename"] = "board.kicad_pro"
         Path("board.kicad_pro").write_text(json.dumps(template), encoding="utf8")
+    if action == "pair":
+        from pair_rules import prepare
+
+        rule = prepare(b, q)
     attached = action == "professional" or (action == "package" and "sheet" in q)
     if attached:
         from sheet import compile_sheet
@@ -284,6 +288,8 @@ def main(q):
         "report.json",
     )
     report = json.loads(Path("report.json").read_bytes())
+    if action == "pair":
+        return dict(rule=rule, report=report)
     if (generated or attached) and report["schematic_parity"]:
         raise ValueError(
             "Schematic parity failed: " + report["schematic_parity"][0]["description"]

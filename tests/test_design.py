@@ -103,3 +103,28 @@ def test_assembly_package():
         "supported local"
         in client.post("/api", json=dict(action="assembly", board=bad)).json()["error"]
     )
+
+
+def test_length_rules():
+    raw = (root / "examples/pair/pair.kicad_pcb").read_text()
+    options = dict(board=raw, stem="DATA", minimum=29.9, maximum=32, skew=0.1)
+    d = post("pair", **options)
+    assert not d["report"]["violations"] and not d["report"]["unconnected_items"]
+    short = post("pair", **{**options, "minimum": 31})
+    assert [v["type"] for v in short["report"]["violations"]] == [
+        "length_out_of_range"
+    ] * 2
+    skew = post("pair", **{**options, "board": raw.replace("60 30.5", "61 30.5")})
+    assert [v["type"] for v in skew["report"]["violations"]] == ["skew_out_of_range"]
+    for patch in [
+        dict(stem="DATA_*"),
+        dict(minimum=33),
+        dict(skew="NaN"),
+        dict(stem="OTHER"),
+    ]:
+        assert (
+            "error"
+            in client.post(
+                "/api", json=dict(action="pair", **{**options, **patch})
+            ).json()
+        )

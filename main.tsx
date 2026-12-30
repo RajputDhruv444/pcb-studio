@@ -1046,6 +1046,9 @@ function App() {
               </article>
             )}
             <button onClick={() => b && load(b.board)}>Run KiCad DRC</button>
+            {tab === "Inspect" && b && (
+              <PairRules key={b.board} board={b.board} />
+            )}
             <h3>Findings · {issues.length}</h3>
             {issues.map((v, i) => (
               <article key={i}>
@@ -1381,5 +1384,97 @@ function Diagram({
         </svg>
       </div>
     </div>
+  );
+}
+
+function PairRules({ board }: { board: string }) {
+  const [result, set] = state<{
+    rule: string;
+    report: {
+      violations: { description: string }[];
+      unconnected_items: unknown[];
+    };
+  }>();
+  const [err, error] = state("");
+  const [busy, wait] = state(false);
+  return (
+    <details>
+      <summary>Pair length and skew</summary>
+      <p>
+        Routed nets ending in _P and _N only. This standalone KiCad check does
+        not certify coupling, impedance or delay. Manufacturing exports use
+        their own rules.
+      </p>
+      <form
+        onChange={() => {
+          set(undefined);
+          error("");
+        }}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const q = Object.fromEntries(new FormData(e.currentTarget));
+          wait(true);
+          set(undefined);
+          error("");
+          try {
+            const d = await (
+              await request({ board, action: "pair", ...q })
+            ).json();
+            if (!d.report) throw Error(d.error || "Unable to check lengths");
+            set(d);
+          } catch (e) {
+            error(String(e));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <fieldset disabled={busy}>
+          <label>
+            Pair prefix
+            <input name="stem" required defaultValue="DATA" />
+          </label>
+          {Object.entries({ minimum: 29.9, maximum: 32, skew: 0.1 }).map(
+            ([name, value]) => (
+              <label key={name}>
+                {name === "skew" ? "maximum skew" : name + " length"} (mm)
+                <input
+                  type="number"
+                  min=".0001"
+                  max="9999"
+                  step=".0001"
+                  name={name}
+                  defaultValue={value}
+                  required
+                />
+              </label>
+            ),
+          )}
+          <button>Check pair rules</button>
+        </fieldset>
+      </form>
+      {err && <p role="alert">{err}</p>}
+      {result && (
+        <>
+          <p>
+            Pair run · {result.report.violations.length} findings ·{" "}
+            {result.report.unconnected_items.length} open
+          </p>
+          {result.report.violations.map((v, i) => (
+            <p key={i}>{v.description}</p>
+          ))}
+          <button onClick={() => save("board.kicad_dru", result.rule)}>
+            Save rule copy
+          </button>
+          <button
+            onClick={() =>
+              save("pair-drc.json", JSON.stringify(result.report, null, 2))
+            }
+          >
+            Save pair report
+          </button>
+        </>
+      )}
+    </details>
   );
 }
