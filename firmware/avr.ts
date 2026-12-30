@@ -66,7 +66,22 @@ export function machine(src: string) {
   uart.onByteTransmit = (v) => {
     serial = (serial + String.fromCharCode(v)).slice(-256);
   };
+  let rising = -1,
+    period = 0,
+    servoUs = 0,
+    high = false;
   b.addListener((value) => {
+    const pin = !!(value & 2);
+    if (pin !== high) {
+      if (pin) {
+        if (rising >= 0) period = (cpu.cycles - rising) / 16;
+        rising = cpu.cycles;
+      } else if (period >= 18000 && period <= 22000) {
+        const width = (cpu.cycles - rising) / 16;
+        servoUs = width >= 990 && width <= 2010 ? width : 0;
+      } else servoUs = 0;
+      high = pin;
+    }
     const now = !!(value & 32);
     if (now !== led) edges++;
     led = now;
@@ -79,6 +94,13 @@ export function machine(src: string) {
       avrInstruction(cpu);
       cpu.tick();
     }
-    return { serial, led, edges, cycles: cpu.cycles, pc: cpu.pc };
+    return {
+      servoUs: cpu.cycles - rising > 480000 ? 0 : servoUs,
+      serial,
+      led,
+      edges,
+      cycles: cpu.cycles,
+      pc: cpu.pc,
+    };
   };
 }

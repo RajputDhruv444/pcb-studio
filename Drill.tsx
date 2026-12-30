@@ -1,3 +1,4 @@
+import { Mill } from "./Mill";
 import React, { useState } from "react";
 import { request } from "./bridge";
 type Plan = {
@@ -36,6 +37,8 @@ export function Drill({
   }
   return (
     <div className="bench labspace">
+      <Mill board={board} save={save} />
+      <hr />
       <h2>CNC Milling · round drills</h2>
       <p>
         Experimental dry-run only · KiCad metric Excellon · two-layer rectangle

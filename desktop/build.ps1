@@ -18,7 +18,7 @@ $env:FREEROUTING__USER_DATA_PATH="$root\router-settings"
 $py="$bundle\cad\bin\python.exe"
 $ver=(& $py -c 'import sys; print("%d.%d"%sys.version_info[:2])').Trim()
 Write-Output "::notice::KiCad Python $ver"
-python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==7.4.2
+python -m pip install --disable-pip-version-check --python-version $ver --only-binary=:all: --target bundle/worker reportlab==4.4.1 pypdf==7.4.2 pyclipper==1.3.0.post6
 & $py -X utf8 bundle/worker/catalog.py
 
 $models="$bundle/cad/share/kicad/3dmodels"

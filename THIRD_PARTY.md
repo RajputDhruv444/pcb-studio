@@ -27,3 +27,7 @@ The host is built with .NET 8 (MIT, see https://github.com/dotnet/runtime) and u
 ### Firmware Lab
 
 [AVR8js 0.21.2](https://github.com/wokwi/avr8js) is MIT licensed. The desktop notice collector includes its license. The repository examples in firmware/lab.c are compiled for ATmega328P using Debian gcc-avr 14.2 and avr-libc. See [AVR libc notices](firmware/avr-libc-notices.txt), including BSD terms, and the [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1.html). Verify linked objects and exception applicability before distribution. Rebuild with bash firmware/build.sh. The AVR toolchain and Icarus Verilog are development tools and are not shipped.
+
+### Development and milling tools
+
+Pyclipper 1.3.0.post6 uses MIT terms for the Python wrapper and Boost Software License 1.0 for Clipper. Retain both sets of notices and verify the wheel contents before conveyance. The Debian development script installs SHA-256 pinned upstream Debian packages for Yosys, avr-libc, binutils-avr and gcc-avr locally. These executables are outside the Windows payload. Studio provides no hosted compiler service. Compilation is restricted to trusted local lessons.

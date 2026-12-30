@@ -16,3 +16,9 @@ for (const i of [2, 3]) {
 assert.throws(() => parseHex(read(1).replace(/^:10/, ":11")));
 assert.throws(() => parseHex(read(1) + read(1)));
 console.log("Blink, UART, PD2, ADC0 and HEX validation passed");
+const servo = machine(read(4));
+for (const voltage of [0, 2.5, 5, 0]) {
+  const { servoUs } = servo(1600000, false, voltage);
+  assert(Math.abs(servoUs - (1000 + voltage * 200)) < 3);
+}
+console.log("ATmega328P timer and ADC driven servo pulses passed");

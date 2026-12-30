@@ -77,6 +77,12 @@ try {
   await page.getByLabel("minimum length (mm)").fill("31");
   await click("Check pair rules");
   await page.getByText("Pair run · 2 findings · 0 open").waitFor();
+  await click("CNC Milling");
+  await click("Validate milling paths");
+  await page.getByText(/2 paths · 1 depth passes/).waitFor();
+  await page.getByLabel("Mill operation").selectOption("outline");
+  await click("Validate milling paths");
+  await page.getByText(/4 paths · 6 depth passes/).waitFor();
   assert.deepEqual(errors, []);
   console.log("Workspace acceptance passed");
 } catch (e) {

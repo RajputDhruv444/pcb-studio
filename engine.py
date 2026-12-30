@@ -148,6 +148,10 @@ def main(q):
         from assembly_export import export
 
         return export(b, cli)
+    if action == "mill":
+        from milling import plan
+
+        return plan(b, cli, q["setup"])
     if action == "drillProof":
         from cam import drill
 

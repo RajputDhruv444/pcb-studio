@@ -33,9 +33,13 @@ export function Lab({
     <div className="bench">
       <h2>Signal lab</h2>
       <p>
-        {fixture === "npn"
-          ? "Generic NPN switch test circuit · independent of the PCB. 5 V rail, 1 kΩ collector, 10 kΩ base. Probe collector voltage. Select DC sweep."
-          : "ngspice · ideal R, L and C with GND. Try the battery monitor with VIN → OUT. Two-pin headers are open terminals. AC uses 1 V. Transient uses a 250 Hz pulse."}
+        {fixture === "mosfet"
+          ? "Generic NMOS switch · 5 V rail and 1 kΩ drain load. Sweep gate 0–5 V. Independent of the PCB."
+          : fixture === "junctions"
+            ? "Approximate PCB model · LED D5 red or DO-35 silicon, pad 1 cathode and 2 anode. Verify actual polarity and ratings."
+            : fixture === "npn"
+              ? "Generic NPN switch test circuit · independent of the PCB. 5 V rail, 1 kΩ collector, 10 kΩ base. Probe collector voltage. Select DC sweep."
+              : "ngspice · ideal R, L and C with GND. Try the battery monitor with VIN → OUT. Two-pin headers are open terminals. AC uses 1 V. Transient uses a 250 Hz pulse."}
       </p>
       <form
         onChange={() => {
@@ -73,6 +77,8 @@ export function Lab({
             onChange={(e) => select(e.target.value)}
           >
             <option value="board">PCB · passive</option>
+            <option value="junctions">PCB · RLC + generic diodes</option>
+            <option value="mosfet">NMOS switch fixture</option>
             <option value="npn">NPN switch fixture</option>
           </select>
           <select aria-label="Analysis" name="mode">
@@ -81,7 +87,7 @@ export function Lab({
             <option value="ac">AC · 1 Hz – 1 MHz</option>
             <option value="tran">Transient · 5 ms</option>
           </select>
-          {fixture === "board" &&
+          {(fixture === "board" || fixture === "junctions") &&
             ["source", "probe"].map((k) => (
               <label key={k}>
                 {k}

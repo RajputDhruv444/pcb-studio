@@ -84,8 +84,8 @@ def compile_avr(q):
     """Compile trusted local single-file lessons. Never load or execute host code."""
     source = q["source"]
     example = q["example"]
-    if type(example) is not int or not 1 <= example <= 3:
-        raise ValueError("Select example 1–3")
+    if type(example) is not int or not 1 <= example <= 4:
+        raise ValueError("Select example 1–4")
     if (
         not source.isascii()
         or len(source) > 16384
@@ -99,7 +99,7 @@ def compile_avr(q):
         )
     for line in source.splitlines():
         if "#" in line and not re.fullmatch(
-            r"#(?:include <(?:avr/io|util/delay|stdint|stdbool)\.h>|define F_CPU 16000000UL|(?:el)?if EXAMPLE == [123]|else|endif|error Select EXAMPLE 1, 2 or 3)",
+            r"#(?:include <(?:avr/io|util/delay|stdint|stdbool)\.h>|define F_CPU 16000000UL|(?:el)?if EXAMPLE == [1234]|else|endif|error Select EXAMPLE 1 to 4)",
             line.strip(),
         ):
             raise ValueError(

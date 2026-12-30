@@ -39,7 +39,7 @@ def test_unsupported_hdl():
         )
 
 
-@pytest.mark.parametrize("example", [1, 2, 3])
+@pytest.mark.parametrize("example", [1, 2, 3, 4])
 def test_compile(example):
     d = call(
         "compileAVR", source=(root / "firmware/lab.c").read_text(), example=example

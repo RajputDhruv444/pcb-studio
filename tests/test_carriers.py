@@ -53,3 +53,16 @@ def test_carrier(tmp_path, action, boot, tx, rx, io):
         "SW2": ["BOOT", "GND"],
     }.items():
         assert [pins[ref, n + 1] for n in range(len(labels))] == labels
+    if action == "carrierS3":
+        import base64, io, zipfile
+        from fastapi.testclient import TestClient
+        from app import app
+
+        result = (
+            TestClient(app)
+            .post("/api", json=dict(action="assembly", board=board))
+            .json()
+        )
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(result["download"]))) as z:
+            assert b"ESP32-S3-WROOM-1" in z.read("assembly.step")
+            assert z.read("proof.png").startswith(b"\x89PNG")

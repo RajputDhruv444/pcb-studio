@@ -466,3 +466,16 @@ footer {
     margin-right: 4px;
   }
 }
+.cutfields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(144px, 1fr));
+  gap: 10px;
+}
+.cutfields label {
+  display: grid;
+  gap: 4px;
+}
+.cutfields input {
+  width: 100%;
+  min-width: 0;
+}

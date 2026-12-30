@@ -61,19 +61,42 @@ def simulate(b, q):
             "drive",
             "out",
         )
+    if q.get("fixture") == "mosfet":
+        if volts > 5:
+            raise ValueError("Limit gate sweep to 5 V")
+        return solve(
+            mode,
+            volts,
+            [
+                "Vcc rail 0 5",
+                "Rd rail out 1k",
+                "M1 out drive 0 0 nch L=10u W=100u",
+                ".model nch NMOS(level=1 vto=1.5 kp=1m lambda=.02)",
+            ],
+            "drive",
+            "out",
+        )
     nodes = {"GND": "0"}
     lines = []
+    models = set()
     for i, f in enumerate(b.GetFootprints()):
         fp = str(f.GetFPID().GetLibNickname()) + "/" + str(f.GetFPID().GetLibItemName())
         if fp == library["Header"]:
             continue
         kind = {library[n]: n[0] for n in ("Resistor", "Capacitor", "Inductor")}.get(fp)
+        if q.get("fixture") == "junctions" and fp in (library["LED"], library["Diode"]):
+            kind = "D"
         if not kind:
             raise ValueError(f"{f.GetReference()} has no verified passive model")
         pins = {pad.GetNumber(): pad.GetNetname() for pad in f.Pads()}
         if set(pins) != {"1", "2"} or not all(pins.values()) or pins["1"] == pins["2"]:
             raise ValueError("Check passive pin assignments")
         a, z = [nodes.setdefault(pins[k], f"n{len(nodes)}") for k in ("1", "2")]
+        if kind == "D":
+            model = "red" if fp == library["LED"] else "silicon"
+            models.add(model)
+            lines.append(f"D{i} {z} {a} {model}")
+            continue
         lines.append(f"{kind}{i} {a} {z} {component_value(f.GetValue(), kind):g}")
     if not lines or len(lines) > 200 or not any(" 0 " in line for line in lines):
         raise ValueError("Connect 1–200 passive parts including GND")
@@ -83,6 +106,10 @@ def simulate(b, q):
         or "GND" in (q["source"], q["probe"])
     ):
         raise ValueError("Select valid source and probe nets")
+    if "red" in models:
+        lines.append(".model red D(IS=1e-18 N=2 RS=8)")
+    if "silicon" in models:
+        lines.append(".model silicon D(IS=4e-9 N=1.9 RS=0.6)")
     return solve(mode, volts, lines, nodes[q["source"]], nodes[q["probe"]])
 
 

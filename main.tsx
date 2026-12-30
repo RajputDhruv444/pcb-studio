@@ -760,7 +760,7 @@ function App() {
               ↓ KiCad assembly STEP + PNG
             </button>
             <p>
-              Indicator models only · LED D5, axial DIN0207 and 1×02 header.
+              18 local models · includes S3, SOT-23-5, headers and passives.
               Verify fit before fabrication.
             </p>
           </>

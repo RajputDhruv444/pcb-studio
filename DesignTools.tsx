@@ -182,7 +182,14 @@ export function Designer({
               9 or 12 V and 1–10 mA. Select a pattern to start.
             </p>
             <div className="strip">
-              {["5V LED at 5mA", "5V divider", "5V RC filter"].map((s) => (
+              {[
+                "5V LED at 5mA",
+                "5V divider",
+                "5V RC filter",
+                "12V to 3.3V divider into 100k",
+                "5V low-pass at 1kHz",
+                "5V high-pass at 500Hz",
+              ].map((s) => (
                 <button
                   key={s}
                   onClick={() => {

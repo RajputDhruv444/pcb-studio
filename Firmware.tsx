@@ -6,8 +6,16 @@ import blink from "./firmware/1.hex?raw";
 import buttonHex from "./firmware/2.hex?raw";
 import adc from "./firmware/3.hex?raw";
 import code from "./firmware/lab.c?raw";
-const samples = [blink, buttonHex, adc];
-const initial = { led: false, serial: "", edges: 0, cycles: 0, pc: 0 };
+import servo from "./firmware/4.hex?raw";
+const samples = [blink, buttonHex, adc, servo];
+const initial = {
+  servoUs: 0,
+  led: false,
+  serial: "",
+  edges: 0,
+  cycles: 0,
+  pc: 0,
+};
 export function Firmware() {
   const [selection, choose] = useState(0),
     [source, edit] = useState(code),
@@ -86,12 +94,17 @@ export function Firmware() {
             setHex(samples[+e.target.value]);
           }}
         >
-          {["LED blink", "Button → LED", "Analog threshold"].map((s, i) => (
+          {[
+            "LED blink",
+            "Button → LED",
+            "Analog threshold",
+            "Servo · A0 → D9",
+          ].map((s, i) => (
             <option key={s} value={i}>
               {s}
             </option>
           ))}
-          {selection === 3 && <option value={3}>Imported HEX</option>}
+          {selection === 4 && <option value={4}>Imported HEX</option>}
         </select>
         <label>
           Import HEX
@@ -106,7 +119,7 @@ export function Firmware() {
               if (!f.size || f.size > 160000)
                 return fail("Choose a nonempty HEX under 160 KB");
               stamp("");
-              choose(3);
+              choose(4);
               setHex(await f.text());
             }}
           />
@@ -146,6 +159,23 @@ export function Firmware() {
             {result.led ? "HIGH" : "LOW"}
           </strong>
           <p>PB5 · {result.edges} transitions</p>
+          <h3>D9 · servo command</h3>
+          {result.servoUs ? (
+            <>
+              <meter min={1000} max={2000} value={result.servoUs} />
+              <p>
+                {result.servoUs.toFixed(1)} µs ·{" "}
+                {Math.max(
+                  0,
+                  Math.min(180, (result.servoUs - 1000) * 0.18),
+                ).toFixed(1)}
+                ° requested
+              </p>
+            </>
+          ) : (
+            <p>Waiting for 1–2 ms pulses at 50 Hz</p>
+          )}
+          <p>Measured from PB1. No mechanical load model.</p>
         </article>
       </div>
       <article>
@@ -162,7 +192,7 @@ export function Firmware() {
           Trusted local lessons only · ATmega328P · Debian lab tools. Select an
           example before compiling. Editing leaves the current HEX unchanged.
         </p>
-        <button disabled={compiling || selection === 3} onClick={compile}>
+        <button disabled={compiling || selection === 4} onClick={compile}>
           {compiling ? "Compiling…" : "Compile and load HEX"}
         </button>
         <p role="status">{built}</p>

@@ -128,3 +128,31 @@ def test_length_rules():
                 "/api", json=dict(action="pair", **{**options, **patch})
             ).json()
         )
+
+
+@pytest.mark.parametrize(
+    "description",
+    ["12V to 3.3V divider into 100k", "5V low-pass at 1kHz", "5V high-pass at 500Hz"],
+)
+def test_search(description):
+    d = post("propose", description=description)
+    assert "ngspice" in d["note"]
+    b = post("generate", sheet=d["sheet"], auto=True, count=2)
+    assert not b["report"]["schematic_parity"] and not b["report"]["unconnected_items"]
+    assert not [v for v in b["report"]["violations"] if v["severity"] == "error"]
+
+
+def test_active_models():
+    board = (root / "examples/indicator.kicad_pcb").read_text()
+    op = post(
+        "simulate",
+        board=board,
+        fixture="junctions",
+        source="VCC",
+        probe="LED_A",
+        volts=5,
+        mode="op",
+    )["rows"][0]
+    assert 1.7 < op[1] < 2.2 and 0.005 < op[2] < 0.008
+    rows = post("simulate", board=board, fixture="mosfet", volts=5, mode="dc")["rows"]
+    assert rows[0][1] > 4.9 and rows[-1][1] < 0.3

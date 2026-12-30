@@ -34,7 +34,12 @@ def propose(q, run):
         r"(?:design (?:an? )?)?(3\.3|5|9|12)\s*v (?:red )?led(?: indicator)?(?: (?:at )?(\d+)\s*ma)?",
         text,
     )
-    if match:
+    from design_search import propose_passive
+
+    custom = propose_passive(text, part, supply)
+    if custom:
+        note = custom
+    elif match:
         voltage = float(match[1])
         ma = int(match[2] or 5)
         if not 1 <= ma <= 10:
