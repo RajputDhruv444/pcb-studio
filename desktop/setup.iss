@@ -1,4 +1,6 @@
 [Setup]
+UsePreviousAppDir=yes
+AppMutex=Local\PCBStudio-06dd057c
 AppId=PCBStudioMD06DD057C
 AppName=PCB Studio
 AppVersion=0.3.0
@@ -35,8 +37,34 @@ Name: "{autodesktop}\PCB Studio"; Filename: "{app}\PCB-Studio.exe"
 [Run]
 Filename: "{app}\PCB-Studio.exe"; Description: "Start PCB Studio"; Flags: nowait postinstall skipifsilent
 
-#ifdef UpdateOnly
 [Code]
+function Snapshot(Source, Destination: String): Boolean;
+var Item: TFindRec; Src, Dst: String;
+begin
+  Result := False;
+  if not ForceDirectories(Destination) then exit;
+  if not FindFirst(Source + '\*', Item) then exit;
+  try
+    repeat
+      if (Item.Name <> '.') and (Item.Name <> '..') then begin
+        if (Item.Attributes and $400) <> 0 then exit;
+        Src := Source + '\' + Item.Name;
+        Dst := Destination + '\' + Item.Name;
+        if (Item.Attributes and $10) <> 0 then begin
+          if not Snapshot(Src, Dst) then exit;
+        end else begin
+          if not FileCopy(Src, Dst, True) then exit;
+          if GetSHA256OfFile(Src) <> GetSHA256OfFile(Dst) then exit;
+        end;
+      end;
+    until not FindNext(Item);
+  finally
+    FindClose(Item);
+  end;
+  Result := True;
+end;
+
+#ifdef UpdateOnly
 function MatchesFile(Name, Digest: String): Boolean;
 var Target: String;
 begin
@@ -45,9 +73,11 @@ begin
   if Result then Result := CompareText(GetSHA256OfFile(Target), Digest) = 0;
 end;
 
+#endif
 function PrepareToInstall(var NeedsRestart: Boolean): String;
-var Version: String;
+var Version, Home, Backup: String;
 begin
+#ifdef UpdateOnly
   Result := 'Use the full installer. An installed PCB Studio 0.2.0 or 0.3.0 with matching engines is required.';
   if not FileExists(ExpandConstant('{app}\unins000.exe')) then exit;
   if not GetVersionNumbersString(ExpandConstant('{app}\PCB-Studio.exe'), Version) then exit;
@@ -61,6 +91,18 @@ begin
   if not FileExists(ExpandConstant('{app}\cad\bin\pcbnew.exe')) then exit;
   if not FileExists(ExpandConstant('{app}\cad\bin\gerbview.exe')) then exit;
   if not FileExists(ExpandConstant('{app}\cad\bin\pcb_calculator.exe')) then exit;
+#endif
+  Result := 'Close PCB Studio and try again.';
+  if CheckForMutexes('Local\PCBStudio-06dd057c') then exit;
+  Home := ExpandConstant('{localappdata}\PCB Studio\');
+  Backup := ExpandConstant('{localappdata}\PCB Studio backups\') + GetDateTimeString('yyyymmdd-hhnnss', '-', '-') + '\';
+  Result := 'Cannot verify the user backup. Close all editors and check disk space and permissions. ' + Backup;
+  if DirExists(Backup) then exit;
+  if DirExists(Home+'Profile') then
+    if not Snapshot(Home+'Profile', Backup+'Profile') then exit;
+  if DirExists(Home+'KiCad') then
+    if not Snapshot(Home+'KiCad', Backup+'KiCad') then exit;
+  if DirExists(Home+'Professional') then
+    if not Snapshot(Home+'Professional', Backup+'Professional') then exit;
   Result := '';
 end;
-#endif

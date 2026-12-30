@@ -28,23 +28,29 @@ $dir="$pwd\Installed"
 $update="$pwd\out\PCB-Studio-Update-x64.exe"
 $bad=Start-Process $update -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" -PassThru -Wait
 if(!$bad.ExitCode -or (Test-Path "$dir\PCB-Studio.exe")){throw "Update accepted missing installation"}
+git archive --format zip -o previous.zip fb0e074cd434fda88cb26fde2245b39a74170c12
+Expand-Archive previous.zip -DestinationPath previous
+Push-Location previous
+try {
+ Move-Item ../bundle/cad,../bundle/router .
+ ./desktop/build.ps1
+ & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp desktop/setup.iss
+ Move-Item bundle/cad,bundle/router ../bundle
+} finally {Pop-Location}
+Invoke-Checked "$pwd\previous\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" 300
+if((Get-Item "$dir/PCB-Studio.exe").VersionInfo.FileVersion -notlike '0.2.0*'){throw "Missing old host"}
+Test-Window "$dir\PCB-Studio.exe"
+$profile="$env:LOCALAPPDATA\PCB Studio\Profile"
+New-Item -ItemType Directory -Force "$profile\Nested" | Out-Null
+Set-Content "$profile\Nested\probe.txt" 'retained'
+$env:STUDIO_EXPECT_RECOVERY="1"
 foreach($iteration in 1,2){
  if($iteration -eq 1){
- Invoke-Checked "$pwd\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" 300
+   Invoke-Checked "$pwd\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" 300
+   if((Get-FileHash "$dir/PCB-Studio.dll").Hash -ne (Get-FileHash bundle/PCB-Studio.dll).Hash){throw "Previous location missed"}
+   if((Get-Content "$profile\Nested\probe.txt") -ne 'retained'){throw "Profile lost"}
+   if((Get-Content "$env:LOCALAPPDATA\PCB Studio backups\*\Profile\Nested\probe.txt") -ne 'retained'){throw "Backup failed"}
  } else {
-   # Rebuild the previous host and UI over the common runtime baseline.
-   git archive --format zip -o previous.zip fb0e074cd434fda88cb26fde2245b39a74170c12
-   Expand-Archive previous.zip -DestinationPath previous
-   Push-Location previous
-   try {
-     dotnet publish desktop/Studio.csproj -c Release -r win-x64 --self-contained true -o $dir -p:DebugType=None
-     npm ci --no-audit --no-fund
-     npm run build
-     Copy-Item dist/* "$dir/ui" -Force -Recurse
-     Copy-Item *.py "$dir/worker" -Force
-   } finally {Pop-Location}
-   if((Get-Item "$dir/PCB-Studio.exe").VersionInfo.FileVersion -notlike '0.2.0*'){throw "Missing old host"}
-   Test-Window "$dir\PCB-Studio.exe"
    $index=(Get-FileHash "$dir/worker/libraries.sqlite").Hash
    Invoke-Checked $update "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=$dir" 300
    $env:STUDIO_EXPECT_RECOVERY="1"
