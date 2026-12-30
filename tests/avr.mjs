@@ -1,0 +1,18 @@
+import { machine, parseHex } from "../firmware/avr.ts";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (i) => readFileSync("firmware/" + i + ".hex", "utf8");
+const blink = machine(read(1));
+assert.equal(blink(160000, false, 0).led, true);
+const d = blink(1600000, false, 0);
+assert.equal(d.led, false);
+assert.equal(d.serial, "10");
+for (const i of [2, 3]) {
+  const run = machine(read(i));
+  assert.equal(run(320000, false, 0).led, false);
+  assert.equal(run(320000, i === 2, i === 3 ? 4 : 0).led, true);
+  assert.equal(run(320000, false, 0).led, false);
+}
+assert.throws(() => parseHex(read(1).replace(/^:10/, ":11")));
+assert.throws(() => parseHex(read(1) + read(1)));
+console.log("Blink, UART, PD2, ADC0 and HEX validation passed");

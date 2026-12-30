@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $dir="bundle/Notices"
 New-Item -ItemType Directory -Path $dir | Out-Null
-foreach($pkg in "react","react-dom","scheduler","three"){
+foreach($pkg in "react","react-dom","scheduler","three","avr8js"){
  Copy-Item "node_modules/$pkg/LICENSE" "$dir/$pkg.txt"
 }
 $nuget="$HOME/.nuget/packages/microsoft.web.webview2/1.0.3537.50"
