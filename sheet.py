@@ -98,6 +98,7 @@ def _emit(identity, checked, run, *, unwired=False):
     defs = {}
     objects = []
     expected = {}
+    unused = set()
     for part, f, d, symbol, pins in checked:
         key, ref = part["key"], part["ref"]
         defs[key] = symbol
@@ -129,6 +130,12 @@ def _emit(identity, checked, run, *, unwired=False):
             if mirrored:
                 dx = -dx
             label = part["nets"][num]
+            if label is None:
+                unused.add((ref, num))
+                objects.append(
+                    f'(no_connect (at {x + dx:.4f} {y + dy:.4f})(uuid "{uuid5(sid, "nc" + num)}"))'
+                )
+                continue
             expected[ref, num] = label
             if part.get("externalSupply"):
                 if (
@@ -155,7 +162,11 @@ def _emit(identity, checked, run, *, unwired=False):
         encoding="utf8",
     )
     _, actual = read_nets(run)
-    if not unwired and expected != actual:
+    if not unwired and (
+        set(actual) != set(expected) | unused
+        or any(actual[k] != v for k, v in expected.items())
+        or any(not actual[k].startswith("unconnected-") for k in unused)
+    ):
         raise ValueError(
             "KiCad topology differs. Separate overlapping pins and check orientations."
         )

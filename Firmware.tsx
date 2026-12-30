@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import React, { useEffect, useRef, useState } from "react";
+import { request } from "./bridge";
+import { parseHex } from "./firmware/avr";
 import blink from "./firmware/1.hex?raw";
 import buttonHex from "./firmware/2.hex?raw";
 import adc from "./firmware/3.hex?raw";
@@ -15,6 +17,26 @@ export function Firmware() {
     [button, press] = useState(false),
     [volts, change] = useState(0),
     [error, fail] = useState("");
+  const [compiling, build] = useState(false),
+    [built, stamp] = useState("");
+  async function compile() {
+    stop();
+    build(true);
+    stamp("");
+    try {
+      const data = await (
+        await request({ action: "compileAVR", source, example: selection + 1 })
+      ).json();
+      if (!data.hex) throw Error(data.error || "Compilation failed");
+      parseHex(data.hex);
+      setHex(data.hex);
+      stamp("Loaded HEX · avr-gcc " + data.compiler + " · press Start");
+    } catch (e) {
+      fail(String(e) + " · previous HEX retained");
+    } finally {
+      build(false);
+    }
+  }
   const worker = useRef<Worker | null>(null);
   useEffect(() => () => worker.current?.terminate(), []);
   useEffect(() => {
@@ -53,12 +75,13 @@ export function Firmware() {
     <div className="bench labspace">
       <h2>Firmware Lab</h2>
       <p>AVR8js · ATmega328P · 16 MHz virtual time · Uno pin labels</p>
-      <div className="strip">
+      <fieldset disabled={compiling} className="strip">
         <select
           aria-label="Firmware example"
           value={selection}
           onChange={(e) => {
             stop();
+            stamp("");
             choose(+e.target.value);
             setHex(samples[+e.target.value]);
           }}
@@ -82,6 +105,7 @@ export function Firmware() {
               stop();
               if (!f.size || f.size > 160000)
                 return fail("Choose a nonempty HEX under 160 KB");
+              stamp("");
               choose(3);
               setHex(await f.text());
             }}
@@ -91,7 +115,7 @@ export function Firmware() {
           {playing ? "Pause" : result.cycles ? "Resume" : "Start"}
         </button>
         <button onClick={stop}>Stop / reset</button>
-      </div>
+      </fieldset>
       {error && <b>{error}</b>}
       <div className="labgrid">
         <article>
@@ -133,17 +157,37 @@ export function Firmware() {
         {result.pc.toString(16)}
       </p>
       <details>
-        <summary>Example C source · edit and export</summary>
+        <summary>AVR C editor and compiler</summary>
         <p>
-          Compile separately with avr-gcc and EXAMPLE{" "}
-          {selection === 3 ? "1–3" : selection + 1}. Editing does not change the
-          running HEX.
+          Trusted local lessons only · ATmega328P · Debian lab tools. Select an
+          example before compiling. Editing leaves the current HEX unchanged.
         </p>
+        <button disabled={compiling || selection === 3} onClick={compile}>
+          {compiling ? "Compiling…" : "Compile and load HEX"}
+        </button>
+        <p role="status">{built}</p>
+        <button
+          onClick={() => {
+            const link = document.createElement("a");
+            link.download = "lab.hex";
+            link.href = URL.createObjectURL(
+              new Blob([hex], { type: "text/plain" }),
+            );
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+          }}
+        >
+          Export loaded HEX
+        </button>
         <textarea
           aria-label="AVR C source"
           rows={15}
           value={source}
-          onChange={(e) => edit(e.target.value)}
+          disabled={compiling}
+          onChange={(e) => {
+            edit(e.target.value);
+            stamp("Source changed · recompile to update HEX");
+          }}
         />
         <button
           onClick={() => {

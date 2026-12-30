@@ -28,7 +28,13 @@ function waveforms(vcd: string) {
     throw Error("No timed scalar signals");
   return { signals: [...signals.values()], time };
 }
-function Logic({ map }: { map: () => void }) {
+function Logic({
+  map,
+  reset,
+}: {
+  map: (hdl?: string) => void;
+  reset: () => void;
+}) {
   const [hdl, write] = useState(source),
     [wave, set] = useState(() => waveforms(fixture)),
     [name, title] = useState("Icarus 12 · AND testbench"),
@@ -39,21 +45,31 @@ function Logic({ map }: { map: () => void }) {
     );
   return (
     <>
-      <h3>Supported Verilog · 2-input AND</h3>
+      <h3>Two-input Verilog · gate2</h3>
       <textarea
         aria-label="Verilog"
         rows={4}
         value={hdl}
-        onChange={(e) => write(e.target.value)}
+        onChange={(e) => {
+          write(e.target.value);
+          reset();
+        }}
       />
       {eligible ? (
         <>
           <pre>A B Y 00 → 0 01 → 0 10 → 0 11 → 1</pre>
-          <button onClick={map}>Map to SN74LVC1G08DBVR</button>
+          <button onClick={() => map()}>Map to SN74LVC1G08DBVR</button>
         </>
       ) : (
-        <p>Only the supplied gate2 assignment can be mapped.</p>
+        <p>Keep the module ports and edit the expression after assign y =</p>
       )}
+      <button className="primary" onClick={() => map(hdl)}>
+        Synthesize and map with Yosys
+      </button>
+      <p>
+        Debian lab tools · Boolean expressions over a and b. Supported results
+        include AND, NAND, OR, NOR and XOR. The recording below is independent.
+      </p>
       <h3>Trace · {name}</h3>
       <label>
         Open SiliconLab JSON or VCD
@@ -110,6 +126,8 @@ function Logic({ map }: { map: () => void }) {
   );
 }
 type Proposal = {
+  vector?: string;
+  cells?: string[];
   sheet: Drawing;
   note: string;
   issues: { description: string }[];
@@ -125,13 +143,17 @@ export function Designer({
     [d, set] = useState<Proposal>(),
     [err, error] = useState(""),
     [busy, wait] = useState(false);
-  async function check(description: string) {
+  async function check(description: string, hdl?: string) {
     wait(true);
     error("");
     set(undefined);
     try {
       const data = await (
-        await request({ action: "propose", description })
+        await request(
+          hdl === undefined
+            ? { action: "propose", description }
+            : { action: "synthesize", hdl },
+        )
       ).json();
       if (!data.sheet) throw Error(data.error || "Unable to generate");
       set(data);
@@ -146,7 +168,13 @@ export function Designer({
       <h2>{logic ? "Digital Logic" : "AI Designer"}</h2>
       <fieldset disabled={busy}>
         {logic ? (
-          <Logic map={() => check("and gate")} />
+          <Logic
+            map={(hdl) => check("and gate", hdl)}
+            reset={() => {
+              set(undefined);
+              error("");
+            }}
+          />
         ) : (
           <>
             <p>
@@ -185,6 +213,17 @@ export function Designer({
       {d && (
         <>
           <h3>KiCad netlist matched · {d.issues.length} ERC findings</h3>
+          {d.vector && (
+            <article>
+              <h3>Yosys · {d.cells?.join(" → ")}</h3>
+              <pre>
+                {Array.from(
+                  d.vector,
+                  (bit, i) => i.toString(2).padStart(2, "0") + " → " + bit,
+                ).join("    ")}
+              </pre>
+            </article>
+          )}
           <p>{d.note}</p>
           {d.issues.map((i, n) => (
             <p key={n}>{i.description}</p>

@@ -19,6 +19,7 @@ jobs:
       - shell: bash
         run: |
           bash scripts/setup.sh
+          bash scripts/lab-tools.sh
           source scripts/activate
           .venv/bin/python -m pip install -r requirements-dev.txt
           .venv/bin/python -m pytest -q

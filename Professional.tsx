@@ -83,6 +83,19 @@ export function Professional({
             <button onClick={() => launch("gerber")}>Gerber viewer</button>
             <button onClick={() => launch("calculator")}>PCB calculator</button>
           </div>
+          <h3>UART evaluation carriers · engineering review</h3>
+          <div>
+            <button onClick={() => launch("carrier32")}>ESP32 carrier</button>
+            <button onClick={() => launch("carrierS3")}>
+              ESP32-S3 carrier
+            </button>
+          </div>
+          <p>
+            External regulated 3.3 V only. Includes reset, boot, UART, GPIO4 and
+            a ground pour. Requires 0.20 mm drills. Inspect the antenna
+            overhang, local silkscreen changes and DRAFT.txt before use. No USB
+            or RF qualification.
+          </p>
           <h3>Module drafts · not for fabrication</h3>
           <div>
             <button onClick={() => launch("esp32")}>ESP32-WROOM-32E</button>
@@ -96,9 +109,9 @@ export function Professional({
         </fieldset>
         <p role="status">{note}</p>
         <p>
-          Keep the native folder as the master. Return to Basic and import a
-          saved PCB copy for automation or printing. Never overwrite the master
-          with a Basic export.
+          Keep the native folder as the master. For a linked flat sheet use
+          Sheet → Compare native pair after F8. For carriers import a saved PCB
+          for inspection only. Never overwrite the master with a Basic export.
         </p>
         <button disabled={working} onClick={() => modal.current?.close()}>
           Return to Basic

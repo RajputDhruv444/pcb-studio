@@ -21,6 +21,10 @@ try {
   await page.keyboard.press("Control+k");
   await page.getByLabel("Find command").fill("Firmware");
   await page.keyboard.press("Enter");
+  await page.getByText("AVR C editor and compiler").click();
+  await click("Compile and load HEX");
+  await page.getByText(/Loaded HEX · avr-gcc 14/).waitFor();
+  await page.getByText("AVR C editor and compiler").click();
   await click("Start");
   await page.getByText("D13 · HIGH").waitFor();
   await click("Pause");
@@ -36,6 +40,16 @@ try {
   await click("Digital Logic");
   await click("Map to SN74LVC1G08DBVR");
   await page.getByText(/KiCad netlist matched/).waitFor();
+  await page
+    .getByLabel("Verilog")
+    .fill(
+      "module gate2(input a,input b,output y); assign y = a ^ b; endmodule",
+    );
+  await click("Synthesize and map with Yosys");
+  await page
+    .getByText(/SN74LVC1G86DBVR/)
+    .first()
+    .waitFor();
   await click("AI Designer");
   await click("Propose and check ERC");
   await page.getByText(/KiCad netlist matched/).waitFor();

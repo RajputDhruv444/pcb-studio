@@ -71,14 +71,17 @@ def propose(q, run):
             "OUT",
             "GND",
         )
-    elif text == "and gate":
+    elif text in ("and gate", "or gate", "nand gate", "nor gate", "xor gate"):
+        from logic_tools import GATES
+
+        code = next(n for gate, n in GATES.values() if text == gate + " gate")
         supply("VCC", "3.3V")
         parts[0]["externalSupply"] = True
         part(
             "U1",
-            "74xGxx:74LVC1G08",
+            f"74xGxx:74LVC1G{code}",
             "Package_TO_SOT_SMD:SOT-23-5",
-            "SN74LVC1G08DBVR",
+            f"SN74LVC1G{code}DBVR",
             525,
             265,
             "A",
@@ -99,7 +102,7 @@ def propose(q, run):
             "B",
             "Y",
         )
-        note = "SN74LVC1G08DBVR · SOT-23-5. J1 supplies regulated 3.3 V and common ground (power flags). J2 A, B, Y. Drive both inputs. Place C1 beside supply pins before routing."
+        note = f"SN74LVC1G{code}DBVR · SOT-23-5. J1 supplies regulated 3.3 V and common ground (power flags). J2 A, B, Y. Drive both inputs. Place C1 beside supply pins before routing."
     else:
         raise ValueError(
             "Use a listed pattern. No other circuit or constraints inferred."

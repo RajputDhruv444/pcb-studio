@@ -313,6 +313,35 @@ export function Sheet({
       parts: s.parts.map((t) => (t === p ? { ...p, nets: pins } : t)),
     });
   }
+  const [review, preview] = useState<{
+    original: Drawing;
+    before: string;
+    sheet: Drawing;
+    board: string;
+    changes: string[];
+    report: {
+      violations: { description: string; severity: string }[];
+      unconnected_items: unknown[];
+    };
+    issues: { description: string; severity: string }[];
+  } | null>(null);
+  async function compare(files?: File[]) {
+    preview(null);
+    let candidate = board,
+      source: string | undefined;
+    if (files) {
+      const sch = files.find((f) => f.name.endsWith(".kicad_sch"));
+      const pcb = files.find((f) => f.name.endsWith(".kicad_pcb"));
+      if (!sch || !pcb || files.length !== 2 || sch.size + pcb.size > 4800000)
+        throw Error(
+          "Select one original Studio .kicad_sch and its .kicad_pcb, under 4.8 MB combined.",
+        );
+      source = await sch.text();
+      candidate = await pcb.text();
+    }
+    const d = await api({ action: "sync", board: candidate, source, sheet: s });
+    preview({ ...d, original: s, before: board });
+  }
   async function read(file: File) {
     if (file.size > 5000000) throw Error("Project exceeds 5 MB");
     const raw = await file.text();
@@ -676,6 +705,92 @@ export function Sheet({
             <button onClick={() => job(() => check(true))}>
               ↓ Schematic, PDF & nets
             </button>
+            <h3>Linked layout</h3>
+            <p>
+              Update values and whole net names on an existing Studio board. For
+              native edits, save both files after F8 and select them together.
+              Basic retains its own drawing positions. Native graphics and
+              project rules stay in the original files.
+            </p>
+            <button
+              disabled={busy || !board || !s.parts.length}
+              onClick={() => job(() => compare())}
+            >
+              Review PCB update
+            </button>
+            <label>
+              Compare native pair
+              <input
+                type="file"
+                disabled={busy || !s.parts.length}
+                multiple
+                accept=".kicad_sch,.kicad_pcb"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  e.target.value = "";
+                  if (files.length) job(() => compare(files));
+                }}
+              />
+            </label>
+            {review && review.original === s && review.before === board && (
+              <article>
+                <h3>KiCad parity passed</h3>
+                {review.changes.length === 0 ? (
+                  <p>Values and nets match. The incoming layout may differ.</p>
+                ) : (
+                  review.changes.map((line, i) => <p key={i}>{line}</p>)
+                )}
+                <p>
+                  ERC {review.issues.length} · DRC{" "}
+                  {review.report.violations.length} · open{" "}
+                  {review.report.unconnected_items.length}
+                </p>
+                {[...review.issues, ...review.report.violations].map((v, i) => (
+                  <p key={i}>
+                    {v.severity} · {v.description}
+                  </p>
+                ))}
+                <button
+                  disabled={
+                    busy ||
+                    review.report.violations.some((v) => v.severity === "error")
+                  }
+                  onClick={() => {
+                    try {
+                      localStorage.setItem(
+                        "studio.pre-sync",
+                        JSON.stringify({ sheet: s, board }),
+                      );
+                      commit(review.sheet);
+                      restoreBoard(review.board);
+                      preview(null);
+                      tell("Applied. Previous project saved in this profile.");
+                    } catch {
+                      tell(
+                        "Unable to store backup. Save externally and free space first.",
+                      );
+                    }
+                  }}
+                >
+                  Back up and apply
+                </button>
+                <button onClick={() => preview(null)}>
+                  Discard comparison
+                </button>
+              </article>
+            )}
+            {localStorage.getItem("studio.pre-sync") && (
+              <button
+                onClick={() =>
+                  save(
+                    "before-sync.pcbstudio",
+                    localStorage.getItem("studio.pre-sync")!,
+                  )
+                }
+              >
+                Export previous project
+              </button>
+            )}
             <h3>Generate a new PCB</h3>
             <div className="strip">
               {(["w", "h"] as const).map((k) => (

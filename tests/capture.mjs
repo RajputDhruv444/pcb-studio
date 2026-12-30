@@ -42,6 +42,21 @@ try {
   await click("Generate PCB");
   await page.getByText("Findings · 0").waitFor();
   await click("Sheet");
+  await page.getByText("R1 · 470R", { exact: true }).first().click();
+  page.once("dialog", (d) => d.accept("510R"));
+  await click("Edit value · 470R");
+  await click("Review PCB update");
+  await page.getByText("R1: 470R → 510R").waitFor();
+  await click("Back up and apply");
+  await page.getByText("Export previous project").waitFor();
+  await page.waitForFunction(() =>
+    localStorage.getItem("pcb.v1").includes("510R"),
+  );
+  assert(
+    JSON.parse(
+      await page.evaluate(() => localStorage.getItem("studio.pre-sync")),
+    ).board.includes("470R"),
+  );
   await click("LED template");
   await page.locator('[data-pin="D1.2"]').waitFor();
   await page

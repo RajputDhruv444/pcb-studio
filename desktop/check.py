@@ -180,3 +180,7 @@ pair_report = call(
     board=pair, action="pair", stem="DATA", minimum=31, maximum=32, skew=0.1
 )["report"]
 assert [v["type"] for v in pair_report["violations"]] == ["length_out_of_range"] * 2
+
+for action in ("carrier32", "carrierS3"):
+    result = call(action=action)
+    assert result["ready"] and not result["erc"] and not result["opens"]

@@ -80,6 +80,18 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    if q.get("action") in ("carrier32", "carrierS3"):
+        from carriers import carrier
+
+        return carrier(q["action"], run, cli, main)
+    if q.get("action") == "compileAVR":
+        from logic_tools import compile_avr
+
+        return compile_avr(q)
+    if q.get("action") == "synthesize":
+        from logic_tools import synthesize
+
+        return synthesize(q, run)
     if q.get("action") == "propose":
         from designer import propose
 
@@ -128,6 +140,10 @@ def main(q):
     if not b:
         raise ValueError("Invalid PCB")
     action = q.get("action", "inspect")
+    if action == "sync":
+        from sync_board import synchronize
+
+        return synchronize(b, q, run, cli)
     if action == "assembly":
         from assembly_export import export
 
