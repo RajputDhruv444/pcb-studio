@@ -1,5 +1,7 @@
 # Engineering status · 0.3.0 preview
 
+**Current [development report and upgrade guidance](../DELIVERY.md).** Distribution is on hold. Older preview downloads do not contain this work.
+
 See the [detailed KiCad comparison](../KICAD_FEATURE_PARITY.md) and [test checkpoint](../CHECKPOINT.md).
 
 The test suite uses actual boards. A passing fixture establishes the tested case only. Consult the exact commit and the Windows x64 job before relying on a binary.

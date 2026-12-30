@@ -1,5 +1,7 @@
 # PCB Studio
 
+**Current [development report and upgrade guidance](DELIVERY.md).** Distribution is on hold. Older preview downloads do not contain this work.
+
 **Native integration in progress.** See the [current checkpoint](NATIVE_INTEGRATION.md) and [distribution review](REDISTRIBUTION.md). The 0.3.0 instructions and downloads below refer to the earlier preview. This branch has no approved 1.0 installer.
 
 A local PCB workbench for small KiCad 9 designs. **0.3.0 engineering preview.** Use copies of trusted files and check the result in KiCad before building hardware.
