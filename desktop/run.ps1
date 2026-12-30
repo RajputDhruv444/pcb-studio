@@ -46,7 +46,8 @@ Set-Content "$profile\Nested\probe.txt" 'retained'
 $env:STUDIO_EXPECT_RECOVERY="1"
 foreach($iteration in 1,2){
  if($iteration -eq 1){
-   Invoke-Checked "$pwd\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" 300
+   Invoke-Checked "$pwd\out\PCB-Studio-Setup-x64.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=$pwd\migration.log" 300
+   if(!(Select-String -Path migration.log -SimpleMatch "Detected PCB Studio 0.2.0.0 at $dir")){throw "Version detection failed"}
    if((Get-FileHash "$dir/PCB-Studio.dll").Hash -ne (Get-FileHash bundle/PCB-Studio.dll).Hash){throw "Previous location missed"}
    if((Get-Content "$profile\Nested\probe.txt") -ne 'retained'){throw "Profile lost"}
    if((Get-Content "$env:LOCALAPPDATA\PCB Studio backups\*\Profile\Nested\probe.txt") -ne 'retained'){throw "Backup failed"}
@@ -62,6 +63,8 @@ foreach($iteration in 1,2){
  $shortcut=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'PCB Studio.lnk'
  $target=(New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
  if($target -ne "$dir\PCB-Studio.exe"){throw "Invalid shortcut $target"}
+ $start=Join-Path ([Environment]::GetFolderPath('Programs')) 'PCB Studio.lnk'
+ if((New-Object -ComObject WScript.Shell).CreateShortcut($start).TargetPath -ne $target){throw "Invalid Start shortcut"}
  Test-Window $target
 }
 Invoke-Checked "$dir\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"

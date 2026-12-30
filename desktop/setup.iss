@@ -77,11 +77,17 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Version, Home, Backup: String;
 begin
+  if FileExists(ExpandConstant('{app}\PCB-Studio.exe')) then begin
+    Result := 'The existing application version could not be identified. Select a separate installation folder.';
+    if not GetVersionNumbersString(ExpandConstant('{app}\PCB-Studio.exe'), Version) then exit;
+    Log('Detected PCB Studio ' + Version + ' at ' + ExpandConstant('{app}'));
+    Result := 'Unsupported version ' + Version + '. Keep your installation and contact the maintainer before migrating.';
+    if (Version <> '0.2.0.0') and (Version <> '0.3.0.0') then exit;
+  end;
 #ifdef UpdateOnly
   Result := 'Use the full installer. An installed PCB Studio 0.2.0 or 0.3.0 with matching engines is required.';
+  if Version = '' then exit;
   if not FileExists(ExpandConstant('{app}\unins000.exe')) then exit;
-  if not GetVersionNumbersString(ExpandConstant('{app}\PCB-Studio.exe'), Version) then exit;
-  if (Version <> '0.2.0.0') and (Version <> '0.3.0.0') then exit;
   if not FileExists(ExpandConstant('{app}\worker\libraries.sqlite')) then exit;
   if not MatchesFile('cad\bin\kicad-cli.exe', '{#CadHash}') then exit;
   if not MatchesFile('cad\bin\python.exe', '{#PyHash}') then exit;
