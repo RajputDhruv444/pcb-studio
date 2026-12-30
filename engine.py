@@ -128,6 +128,10 @@ def main(q):
     if not b:
         raise ValueError("Invalid PCB")
     action = q.get("action", "inspect")
+    if action == "assembly":
+        from assembly_export import export
+
+        return export(b, cli)
     if action == "drillProof":
         from cam import drill
 

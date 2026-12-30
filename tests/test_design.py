@@ -86,3 +86,20 @@ def test_drill():
             .json()
             .get("error")
         )
+
+
+def test_assembly_package():
+    import base64
+    import io
+    import zipfile
+
+    raw = (root / "examples/indicator.kicad_pcb").read_text()
+    d = post("assembly", board=raw)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(d["download"]))) as z:
+        assert b"LED_D5.0mm" in z.read("assembly.step")
+        assert z.read("proof.png").startswith(b"\x89PNG")
+    bad = raw.replace("${KICAD9_3DMODEL_DIR}", "../external")
+    assert (
+        "supported local"
+        in client.post("/api", json=dict(action="assembly", board=bad)).json()["error"]
+    )

@@ -147,3 +147,30 @@ runpy.run_path("tests/assembly.py")["check_assembly"](
 for starter, pins in [("esp32", 39), ("esp32s3", 41)]:
     result = call(action=starter)
     assert result["pins"] == pins and result["erc"] > 0
+
+indicator = (root / "ui/examples/indicator.kicad_pcb").read_text()
+assert base64.b64decode(
+    call(board=indicator, action="assembly")["download"]
+).startswith(b"PK")
+assert (
+    len(
+        call(
+            board=indicator,
+            action="drillProof",
+            setup=dict(
+                tool=1,
+                x=100,
+                y=100,
+                z=10,
+                safe=4,
+                depth=1.8,
+                limit=2,
+                feed=60,
+                rpm=9000,
+            ),
+        )["holes"]
+    )
+    == 6
+)
+gate = call(action="propose", description="and gate")
+assert gate["sheet"]

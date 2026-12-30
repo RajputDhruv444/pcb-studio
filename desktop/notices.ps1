@@ -18,3 +18,16 @@ foreach($pair in @(@("KiCad/kicad-source-mirror","9.0.2","KiCad"),@("freerouting
  curl.exe -fsSL --retry 3 "https://raw.githubusercontent.com/$repo/$tag/LICENSE" -o "$dir/$name.txt"
  curl.exe -fsSL --retry 3 "https://github.com/$repo/archive/refs/tags/$tag.tar.gz" -o "out/$name-$tag-source.tar.gz"
 }
+Copy-Item firmware/avr-libc-notices.txt "$dir/avr-libc.txt"
+# Inventory the exact unpacked payload, including nested runtime files.
+$base=(Resolve-Path bundle).Path
+Get-ChildItem bundle -Recurse -File | ForEach-Object {
+ $stream=[IO.File]::OpenRead($_.FullName)
+ try {
+  [PSCustomObject]@{
+    File=[IO.Path]::GetRelativePath($base,$_.FullName)
+    Bytes=$stream.Length
+    SHA256=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream))
+  }
+ } finally { $stream.Dispose() }
+} | Export-Csv out/PAYLOAD.csv -NoTypeInformation -Encoding utf8

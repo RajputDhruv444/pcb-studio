@@ -165,13 +165,15 @@ function App() {
           new Blob([Uint8Array.from(atob(d.download), (v) => v.charCodeAt(0))]),
         );
         a.download =
-          action === "exchange"
-            ? "exchange.zip"
-            : action === "package"
-              ? "fabrication.zip"
-              : action === "schematic"
-                ? "circuit.zip"
-                : "artwork.pdf";
+          action === "assembly"
+            ? "assembly.zip"
+            : action === "exchange"
+              ? "exchange.zip"
+              : action === "package"
+                ? "fabrication.zip"
+                : action === "schematic"
+                  ? "circuit.zip"
+                  : "artwork.pdf";
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         return;
@@ -752,6 +754,17 @@ function App() {
         </footer>
       </section>
       <aside hidden={!right}>
+        {tab === "3D" && b && (
+          <>
+            <button onClick={() => load(b.board, "assembly")}>
+              ↓ KiCad assembly STEP + PNG
+            </button>
+            <p>
+              Indicator models only · LED D5, axial DIN0207 and 1×02 header.
+              Verify fit before fabrication.
+            </p>
+          </>
+        )}
         <div id="sheetOptions" />
         {tab === "Library" && (
           <Library

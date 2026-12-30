@@ -28,6 +28,7 @@ jobs:
           node tests/browser.mjs
           node tests/capture.mjs
           node tests/avr.mjs
+          node tests/updates.mjs
           node tests/desk.mjs
           iverilog -g2012 -o /tmp/gate logic/and.v logic/testbench.v
           vvp /tmp/gate
