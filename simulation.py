@@ -1,4 +1,4 @@
-"""Only generate passive linear circuits. No netlist text or commands from callers."""
+"""Generate passive circuits or a fixed generic transistor fixture. No netlist text or commands from callers."""
 
 import ctypes as c
 import math, os, re
@@ -45,6 +45,22 @@ def simulate(b, q):
     volts = float(q["volts"])
     if not 0.001 <= volts <= 50:
         raise ValueError("Use a source from 1 mV to 50 V")
+    if q.get("fixture") == "npn":
+        if volts > 5:
+            raise ValueError("Use a 0–5 V input")
+        return solve(
+            mode,
+            volts,
+            [
+                "Vcc rail 0 5",
+                "Rb drive base 10k",
+                "Rc rail out 1k",
+                "Q1 out base 0 generic",
+                ".model generic NPN(IS=1e-14 BF=100)",
+            ],
+            "drive",
+            "out",
+        )
     nodes = {"GND": "0"}
     lines = []
     for i, f in enumerate(b.GetFootprints()):
@@ -67,6 +83,10 @@ def simulate(b, q):
         or "GND" in (q["source"], q["probe"])
     ):
         raise ValueError("Select valid source and probe nets")
+    return solve(mode, volts, lines, nodes[q["source"]], nodes[q["probe"]])
+
+
+def solve(mode, volts, lines, source, probe):
     commands = {
         "op": "op",
         "ac": "ac dec 40 1 1e6",
@@ -78,8 +98,8 @@ def simulate(b, q):
         f"pulse(0 {volts:g} 1u 1u 1u 2m 4m)" if mode == "tran" else f"DC {volts:g} AC 1"
     )
     deck = [
-        "PCB Studio passive test",
-        f"Vdrive {nodes[q['source']]} 0 {drive}",
+        "PCB Studio model test",
+        f"Vdrive {source} 0 {drive}",
         *lines,
         ".end",
     ]
@@ -127,7 +147,7 @@ def simulate(b, q):
             for i in range(v.length)
         ]
 
-    y = vector(nodes[q["probe"]])
+    y = vector(probe)
     x = (
         [complex(volts)]
         if mode == "op"

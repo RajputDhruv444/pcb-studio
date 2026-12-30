@@ -130,6 +130,20 @@ def _emit(identity, checked, run, *, unwired=False):
                 dx = -dx
             label = part["nets"][num]
             expected[ref, num] = label
+            if part.get("externalSupply"):
+                if (
+                    key != "Connector_Generic:Conn_01x02"
+                    or ref != "J1"
+                    or part["nets"] != {"1": "VCC", "2": "GND"}
+                ):
+                    raise ValueError(
+                        "External power declaration requires J1 VCC and GND"
+                    )
+                defs["power:PWR_FLAG"] = definition("power:PWR_FLAG", flat=True)[0]
+                flag = "#FLG0" + num
+                objects.append(
+                    f'(symbol (lib_id "power:PWR_FLAG")(at {x + dx:.4f} {y + dy:.4f} 0)(unit 1)(in_bom no)(on_board no)(uuid "{uuid5(root, flag)}")(property "Reference" "{flag}" (at {x + dx:.4f} {y + dy:.4f} 0)(effects(font(size 1 1))(hide yes)))(property "Value" "PWR_FLAG" (at {x + dx:.4f} {y + dy - 3:.4f} 0)(effects(font(size 1 1))))(pin "1"(uuid "{uuid4()}"))(instances(project "board"(path "/{root}"(reference "{flag}")(unit 1)))))'
+                )
             direction = (int(orientation) + angle + 180) % 360
             if mirrored:
                 direction = (180 - direction) % 360

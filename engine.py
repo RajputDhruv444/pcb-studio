@@ -80,6 +80,10 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    if q.get("action") == "propose":
+        from designer import propose
+
+        return propose(q, run)
     if q.get("action") in ("esp32", "esp32s3"):
         from sheet import module_draft
 
@@ -124,6 +128,10 @@ def main(q):
     if not b:
         raise ValueError("Invalid PCB")
     action = q.get("action", "inspect")
+    if action == "drillProof":
+        from cam import drill
+
+        return drill(b, cli, q)
     if action == "simulate":
         from simulation import simulate
 

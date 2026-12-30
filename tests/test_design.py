@@ -1,0 +1,88 @@
+from app import app, root
+from fastapi.testclient import TestClient
+import pytest
+
+client = TestClient(app)
+
+
+def post(action, **kw):
+    d = client.post("/api", json=dict(action=action, **kw)).json()
+    assert "error" not in d, d
+    return d
+
+
+@pytest.mark.parametrize(
+    "text", ["5V LED at 5mA", "5V divider", "5V RC filter", "and gate"]
+)
+def test_proposal(text):
+    d = post("propose", description=text)
+    b = post("generate", sheet=d["sheet"], count=2, auto=True)
+    assert not b["report"]["schematic_parity"] and not b["report"]["unconnected_items"]
+    assert not [v for v in b["report"]["violations"] if v["severity"] == "error"]
+    if text == "and gate":
+        assert {
+            p["num"]: p["net"]
+            for f in b["parts"]
+            if f["ref"] == "U1"
+            for p in f["pads"]
+        } == {"1": "A", "2": "B", "3": "GND", "4": "Y", "5": "VCC"}
+
+
+def test_active():
+    rows = post(
+        "simulate",
+        board=(root / "examples/bridge.kicad_pcb").read_text(),
+        fixture="npn",
+        mode="dc",
+        volts=5,
+    )["rows"]
+    assert rows[0][1] > 4.99 and rows[-1][1] < 0.2
+
+
+@pytest.mark.parametrize(
+    "key,count,expected",
+    [
+        ("MCU_Module:Arduino_UNO_R3", 32, {"17": "D2", "28": "D13", "9": "A0"}),
+        ("MCU_Module:Arduino_Nano_v3.x", 30, {"5": "D2", "16": "D13", "19": "A0"}),
+        ("Driver_Motor:L293D", 16, {"2": "1A", "8": "VCC2", "16": "VCC1"}),
+        ("Sensor_Motion:MPU-6050", 24, {"24": "SDA", "23": "SCL", "9": "AD0"}),
+        (
+            "MCU_Module:RaspberryPi_Pico",
+            40,
+            {"30": "RUN", "1": "GPIO0", "37": "3V3_EN"},
+        ),
+    ],
+)
+def test_robotics(key, count, expected):
+    d = post("library", key=key)
+    pins = {n: name for n, name, *_ in d["pins"]}
+    assert (
+        not d["reason"]
+        and len(pins) == count
+        and set(pins) == {a["num"] for a in d["pads"] if a["num"]}
+    )
+    assert expected.items() <= pins.items()
+
+
+def test_drill():
+    raw = (root / "examples/indicator.kicad_pcb").read_text()
+    config = dict(
+        tool=1, x=100, y=100, z=10, safe=4, depth=1.8, limit=2, feed=60, rpm=9000
+    )
+    proof = post("drillProof", board=raw, setup=config)
+    assert len(proof["holes"]) == 6 and proof["program"].count("G1 Z-1.8") == 2
+    for patch in [
+        dict(safe=11),
+        dict(depth=3),
+        dict(x=1),
+        dict(tool=3),
+        dict(feed="nan"),
+    ]:
+        assert (
+            client.post(
+                "/api",
+                json=dict(board=raw, action="drillProof", setup={**config, **patch}),
+            )
+            .json()
+            .get("error")
+        )
