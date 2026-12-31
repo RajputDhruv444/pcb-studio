@@ -13,27 +13,29 @@
 | A | Passed for flat capture | Chromium creates, wires, saves and reopens J1, R1 and D1 from blank. Export before replacing a sheet. |
 | B | Passed on fixtures | KiCad ERC, XML pin mapping, placement, Freerouting DSN and SES, DRC and linked project parity. Changed values are rejected. A connected graph cannot certify electrical suitability. |
 | C | Partial | Professional stages a project for the bundled manager. Windows tests exercise native windows on a disposable copy. Advanced tools use separate native windows. |
-| D | Untested | Hierarchy, custom symbols and footprints need manual validation in those editors. |
-| E | Partial | Identity and parity tested before handoff. F8 layout preservation and returning edited native data to Basic remain open. Native files become authoritative. |
-| F | Partial | Import examples/pair/pair.kicad_pcb and open Inspect → Pair length and skew. DATA has two routed 30 mm traces. For 29.9–32 mm and 0.1 mm skew expect zero findings. Set minimum to 31 for two length errors. Moving the second endpoint and pad by 1 mm yields a skew violation. Downloaded rules are separate from fabrication. No coupled router or automatic tuning in Basic. An exploratory 2 mm uncoupled-length limit flagged the entire 30 mm run. Coupling remains unresolved. |
+| D | Partial | Professional exports one selected child group with sheet pins, linked PCB, local libraries, reports and PDF. tests/test_sheet.py reopens the archive, checks parity and tracks and renders two symbols and three footprints. Repeated sheets and native custom editing remain open. |
+| E | Partial | Review linked value and whole-net changes with backup. Native flat file comparison rejects stale pairs and foreign identities. Tests preserve placement and traces. Native F8 and topology edits remain unqualified. |
+| F | Partial | Inspect → Pair length and skew checks KiCad length, gap, width, skew and uncoupled length. examples/fanout.kicad_pcb routes six segments at 30.4142 mm per side. A 1 mm uncoupled limit rejects the route. Only aligned front pad pairs without existing pair tracks or zones. No obstacle shove or automatic tuning. |
 | G | Passed on bridge | Front copper without vias in a two-layer container, and 2, 4, 6 and 8 copper layers. No multilayer impedance, return-path or fabrication qualification. |
-| H | Failed readiness | ESP32-WROOM-32E and ESP32-S3-WROOM-1 are unwired module drafts with 39 and 41 numbered pins and antenna keepouts. ERC findings remain, as do DRC violations. Power, straps, RF clearance, firmware and hardware need design and verification. Do not fabricate. |
+| H | Partial | Separate 60 × 44 mm UART carriers for WROOM-32E and S3-WROOM-1 include decoupling, reset RC, boot, UART, IO4, antenna exclusion and ground fill. Both tested with zero ERC findings, parity errors, DRC errors and opens. Trimmed silk produces a library mismatch warning. Requires external regulated 3.3 V ≥500 mA and 0.2 mm drill support. USB, RF, power integrity and physical validation remain open. |
 | I | Partial | Installed Debian catalog contains 22,078 symbol entries and 14,663 footprint entries. Tests compare numbered pin and pad sets plus selected functions for Uno R3, Nano v3.x, Raspberry Pi Pico, L293D and MPU-6050. Catalog size is independent of tested compatibility. No robotics physics. |
-| J | Partial | Native ngspice passive networks and a generic NPN switch fixture with 101 DC points. No arbitrary active-circuit translation or mixed-signal co-simulation. |
-| K–L | Passed for virtual Uno examples | AVR8js 0.21.2 runs compiled ATmega328P Intel HEX in a worker at 16 MHz virtual time. D13 blink, PD2 active-high button, ADC0 threshold, UART transmit and malformed HEX rejection tested. Edit and export C, compile externally, then import HEX. No bundled compiler, ESP emulator, device flashing or hardware validation. |
-| M | Partial | Icarus Verilog 12 exercises all four AND vectors. Digital Logic reads scalar VCD, including compatible traces saved from SiliconLab. Mapping is restricted to the provided two-input AND and SN74LVC1G08DBVR. KiCad verifies the generated netlist, physical pins, routing and DRC. No live SiliconLab session, general synthesis or HDL execution in Studio. |
-| N | Passed for four patterns | AI Designer uses offline rules without credentials or a cloud provider. Try “5V LED at 5mA”, “5V divider”, “5V RC filter” or “and gate”. Review calculations, parts and nets before replacing the Basic sheet. No free-form inference. |
-| O | Partial | Import examples/indicator.kicad_pcb and use 3D → KiCad assembly STEP + PNG. Local model hashes, references J1, D1 and R1, model names and PNG signature checked. Other paths rejected. Interactive orbit uses simplified geometry. |
+| J | Partial | ngspice passive RLC, diode and LED examples and NPN and NMOS DC fixtures. No arbitrary active-circuit translation or mixed-signal co-simulation. |
+| K–L | Partial | Debian lab compiles restricted AVR C with avr-gcc and runs HEX in AVR8js. Blink, button, threshold, serial and ADC-controlled servo pulses checked. Espressif GCC and QEMU run the supplied UART controller on ESP32 and S3. tests/test_tools.py verifies position limits, reversals and 64 commands per boot. Windows compiler packs, ESP-IDF, radio, physical motion and flashing remain open. |
+| M | Partial | Scalar SiliconLab interchange and VCD viewer. Yosys checks restricted two-input combinational logic and truth vectors. AND, NAND, NOR, OR and XOR map to SN74LVC1G devices with KiCad pin and routing checks. No live SiliconLab session or general netlist mapping. |
+| N | Partial | Offline patterns plus E24 tolerance search and ngspice checks for loaded dividers and high/low-pass filters. Try “12V to 3.3V divider into 100k”. No general AI model. |
+| O | Partial | 18 pinned KiCad STEP models. Assembly exports checked on the indicator and S3 carrier. Interactive orbit uses simplified geometry. Missing models are not substituted. |
 | P | Partial | Digital PDF geometry, mirroring and drill artwork tested. Print at actual size with scaling disabled. Measure the reference and lead pitch on paper before transfer. |
-| Q | Experimental | CNC Milling compares absolute metric KiCad Excellon with round pads on one rectangular two-layer board. Six indicator holes matched. Test rejects invalid tool, travel, depth and feed. One tool per output. G54 origin lower left, Z zero at stock top, positive up. Machine limits and fixtures require independent review. Simulate offline only. No machine link, slots, vias, isolation or outline milling. |
+| Q | Experimental | Dry run only. Excellon indicator drill check, front and mirrored rear isolation from KiCad polygons and tabbed rectangular perimeter passes. tests/test_milling.py exercises geometry and limits. Milling includes stock margin in the origin unlike drilling. Do not combine files without re-registration. No zones, vias, machine link or fixture qualification. |
 | R | Passed on fixtures | Linked fabrication archive, KiCad plots, drills, BOM and exchange structure tested. Independent CAM and board-house review outstanding. |
 | S | Partial | Project lease, lock detection, backup and working-board recovery. No exhaustive crash, concurrent external editor or consumer-profile restore tests. |
 | T | Windows | See build evidence below. |
-| U | Partial | Offline Node qualification accepts Ed25519 manifests using ephemeral keys. Tests reject bad signatures, stale candidates, wrong target, path substitution, corruption and incompatible deltas. Staging keeps a previous candidate and verifies it on rollback. Single trusted writer assumed. No installer execution, installed-system rollback, production trust root or unattended update. Desktop stable metadata check is manual. |
+| U | Partial | Offline Node qualification accepts Ed25519 manifests using ephemeral keys. Tests reject bad signatures, stale candidates, wrong target, path substitution, corruption and incompatible deltas. Staging keeps a previous candidate and verifies it on rollback. Mock download tests check signed size, digest and redirect allowlist before staging. Single trusted writer assumed. No installer execution, installed-system rollback, production trust root or unattended update. Desktop stable metadata check is manual. |
 | V | Partial | Core fixtures use local engines. Optional update lookup requires network. Clean offline laptop acceptance remains open. |
 | W | Partial | Chromium checks document width at 1366×768 and 1920×1080 and uses Ctrl+K, workspaces and sidebar actions. Windows scaling, accessibility and long-session ergonomics require review. |
 
 ## Application captures
+
+[Professional project export](docs/professional.png) · [Xtensa UART lab](docs/xtensa.png)
 
 These are actual Chromium captures of the shared interface, without Windows chrome.
 
@@ -62,13 +64,14 @@ These are actual Chromium captures of the shared interface, without Windows chro
 
 ## Build evidence
 
-For Debian 13 follow scripts/setup.sh, activate scripts/activate and install requirements-dev.txt into .venv. Use Node 24 and system Chromium. Run the following from the repository root. Keep the local server running in a separate shell for the browser scripts.
+For Debian 13 follow scripts/setup.sh, scripts/lab-tools.sh and scripts/xtensa-tools.sh in order, activate scripts/activate and install requirements-dev.txt into .venv. Use Node 24 and system Chromium. Run the following from the repository root. Keep the local server running in a separate shell for the browser scripts.
 
 ```sh
 npm run build
 .venv/bin/python -m pytest -q
 node tests/avr.mjs
 node tests/updates.mjs
+node tests/download.mjs
 iverilog -g2012 -o /tmp/pcb-gate logic/and.v logic/testbench.v
 (cd /tmp && vvp /tmp/pcb-gate)
 # With bash scripts/start.sh running
@@ -77,9 +80,11 @@ node tests/capture.mjs
 node tests/desk.mjs
 ```
 
-The Windows workflow verifies upstream download hashes, builds a per-file PAYLOAD.csv, collects license texts and source archives and recomputes SHA256SUMS.txt. These checks establish local integrity only. All binary upload steps remain disabled. Missing corresponding-source evidence, native workflow acceptance, laptop migration and recovery validation, incomplete ESP designs and unsigned distribution prevent a stable release.
+The Windows workflow verifies upstream download hashes, builds a per-file PAYLOAD.csv, collects license texts and source archives and recomputes SHA256SUMS.txt. These checks establish local integrity only. All binary upload steps remain disabled. Missing corresponding-source evidence, native workflow acceptance, laptop migration and recovery validation, unqualified ESP hardware and unsigned distribution prevent a stable release.
 
 ### Results on the development branch
+
+The development run after d413e1f passed 75 local pytest cases with ten warnings. The additional hierarchy regression and both multi-command QEMU target tests passed separately. CI runs the combined suite. [Linux checks at d413e1f](https://github.com/RajputDhruv444/pcb-studio/actions/runs/53002556332) passed.
 
 The application UI and worker at b74c0f1 passed **50 local pytest cases** with ten deprecation warnings, including the KiCad SWIG warning. TypeScript and Vite, the three Chromium suites, AVR tests, update staging and the Icarus bench passed locally. One browser launch during a concurrent rebuild timed out at initial load. Both capture and routing passed on a fresh run after the build. Installer changes at 8d4f33e leave the UI and worker unchanged.
 

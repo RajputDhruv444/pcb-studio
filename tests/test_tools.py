@@ -59,3 +59,16 @@ def test_xtensa(cpu):
         d = call("xtensa", cpu=cpu, step=step)
         assert d.get("serial") == f">{step}:{20 * step:03d}", d
     assert "error" in call("xtensa", cpu=cpu, step=10)
+
+
+@pytest.mark.parametrize("cpu", ["esp32", "esp32s3"])
+def test_position_sequence(cpu):
+    def run(digits, limit):
+        return call("xtensa", cpu=cpu, step=0, sequence=digits, limit=limit)
+
+    assert run("999010", 37)["frames"] == [
+        ">9:037", ">9:074", ">9:111", ">0:074", ">1:037", ">0:000"
+    ]
+    assert run("90" * 32, 180)["frames"] == [">9:180", ">0:000"] * 32
+    for seq, limit in [("", 1), ("١", 1), ("0" * 65, 1), ("1", True), ("1", 181)]:
+        assert "error" in run(seq, limit)

@@ -18,6 +18,14 @@ def lesson(q):
     n = q["step"]
     if cpu not in TARGETS or type(n) is not int or not 0 <= n <= 9:
         raise ValueError("Expected a supported Xtensa target and step 0–9")
+    sequence = q.get("sequence", str(n))
+    limit = q.get("limit", 180)
+    if not isinstance(sequence, str) or not 1 <= len(sequence) <= 64 or not all(
+        "0" <= d <= "9" for d in sequence
+    ):
+        raise ValueError("Use 1–64 ASCII digits")
+    if type(limit) is not int or not 1 <= limit <= 180:
+        raise ValueError("Use a movement limit of 1–180 degrees")
     iram, uart = TARGETS[cpu]
     base = Path(os.environ["PCB_HOME"]) / "xtensa"
     cc = base / "xtensa-esp-elf/bin" / f"xtensa-{cpu}-elf-gcc"
@@ -44,6 +52,8 @@ def lesson(q):
         [
             cc,
             "-DUART=" + uart,
+            "-DSTACK_TOP=" + ("0x3ffb8000" if cpu == "esp32" else "0x3fc98000"),
+            f"-DMAX_CHANGE={limit}",
             "-mabi=call0",
             "-Os",
             "-nostdlib",
@@ -59,7 +69,8 @@ def lesson(q):
         check=True,
         capture_output=True,
     )
-    expected = f">{n}:{20 * n:03d}\n".encode()
+    frames = []
+    position = 0
     output = b""
     with (
         subprocess.Popen(
@@ -97,16 +108,29 @@ def lesson(q):
                 if not data:
                     break
                 output += data
-                if output.endswith(b">") and not sent:
-                    proc.stdin.write(str(n).encode())
-                    proc.stdin.flush()
-                    sent = True
-                if output.endswith(expected) and sent:
-                    return dict(
-                        cpu=cpu,
-                        serial=output[-len(expected) :].decode().strip(),
-                        elf=hashlib.sha256(Path("uart.elf").read_bytes()).hexdigest(),
-                    )
+                if not sent:
+                    if b">" not in output:
+                        continue
+                    output = output[output.index(b">"):]
+                if not output.endswith(b">"):
+                    continue
+                if sent:
+                    target = int(digit) * 20
+                    position += max(-limit, min(limit, target - position))
+                    frame = f">{digit}:{position:03d}"
+                    if output != (frame + "\n>").encode():
+                        raise ValueError("Unexpected position response from guest")
+                    frames.append(frame)
+                    if len(frames) == len(sequence):
+                        return dict(
+                            cpu=cpu, serial=frame, frames=frames,
+                            elf=hashlib.sha256(Path("uart.elf").read_bytes()).hexdigest(),
+                        )
+                digit = sequence[len(frames)]
+                output = b">"
+                proc.stdin.write(digit.encode())
+                proc.stdin.flush()
+                sent = True
         finally:
             proc.kill()
             proc.wait()

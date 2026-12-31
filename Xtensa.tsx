@@ -2,18 +2,30 @@ import React, { useState } from "react";
 import { request, native } from "./bridge";
 import lesson from "./firmware/uart.c?raw";
 
-type Measurement = { serial: string; elf: string; cpu: string };
+type Measurement = {
+  serial: string;
+  frames: string[];
+  elf: string;
+  cpu: string;
+};
 export function Xtensa() {
   const [cpu, select] = useState("esp32"),
     [step, set] = useState(7),
+    [sequence, program] = useState("999010"),
+    [limit, constrain] = useState(37),
     [busy, wait] = useState(false),
     [err, error] = useState(""),
     [runs, record] = useState<Measurement[]>([]);
-  async function run() {
+  async function run(batch = false) {
     wait(true);
     error("");
     try {
-      const r = await request({ action: "xtensa", cpu, step });
+      const r = await request({
+        action: "xtensa",
+        cpu,
+        step,
+        ...(batch ? { sequence, limit } : {}),
+      });
       const d = await r.json();
       if (!r.ok || !d.serial) throw Error(d.error || "No UART data");
       record((old) => [d, ...old].slice(0, 12));
@@ -57,10 +69,48 @@ export function Xtensa() {
             onChange={(e) => set(Number(e.target.value))}
           />
         </label>
-        <button className="primary" onClick={run}>
+        <button className="primary" onClick={() => run()}>
           {busy ? "Building and running…" : "Compile and send"}
         </button>
       </fieldset>
+      <details>
+        <summary>Run a position sequence</summary>
+        <p>
+          Start at 0°. Each digit requests 20° × digit. The compiled controller
+          limits each change and retains its position between commands.
+        </p>
+        <fieldset className="strip" disabled={busy || !!native}>
+          <label>
+            UART digits
+            <input
+              value={sequence}
+              maxLength={64}
+              onChange={(e) => program(e.target.value)}
+            />
+          </label>
+          <label>
+            Degrees per command
+            <input
+              type="number"
+              min={1}
+              max={180}
+              value={limit}
+              onChange={(e) => constrain(Number(e.target.value))}
+            />
+          </label>
+          <button
+            disabled={
+              !/^[0-9]{1,64}$/.test(sequence) ||
+              !Number.isInteger(limit) ||
+              limit < 1 ||
+              limit > 180
+            }
+            onClick={() => run(true)}
+          >
+            Compile and run sequence
+          </button>
+        </fieldset>
+      </details>
       {err && <p role="alert">{err}</p>}
       {runs.length > 0 && (
         <>
@@ -71,6 +121,35 @@ export function Xtensa() {
                 {r.cpu} {r.serial}
               </code>
               <meter min={0} max={180} value={Number(r.serial.split(":")[1])} />
+              {r.frames.length > 1 && (
+                <div style={{ flexBasis: "100%" }}>
+                  <svg
+                    viewBox="0 0 320 96"
+                    width="100%"
+                    height="120"
+                    role="img"
+                    aria-label="Reported position in degrees"
+                  >
+                    <polyline
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      points={[
+                        "2,93",
+                        ...r.frames.map((f, j) =>
+                          [
+                            2 + (316 * (j + 1)) / r.frames.length,
+                            93 - Number(f.split(":")[1]) / 2,
+                          ].join(","),
+                        ),
+                      ].join(" ")}
+                    />
+                  </svg>
+                  <code style={{ whiteSpace: "normal" }}>
+                    {r.frames.join(" ")}
+                  </code>
+                </div>
+              )}
               <small title={r.elf}>ELF SHA-256 · {r.elf.slice(0, 12)}</small>
             </div>
           ))}

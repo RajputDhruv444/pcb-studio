@@ -9,6 +9,7 @@ $nuget="$HOME/.nuget/packages/microsoft.web.webview2/1.0.3537.50"
 Get-ChildItem $nuget -Filter '*LICENSE*' | Copy-Item -Destination $dir
 Get-ChildItem "$env:ProgramFiles/dotnet" -Filter '*.txt' | Copy-Item -Destination $dir
 Copy-Item THIRD_PARTY.md "$dir/Third-party.md"
+python desktop/wheel_audit.py bundle/worker "$dir/worker-wheels.json"
 Get-ChildItem bundle/worker -Directory -Filter "*.dist-info" | ForEach-Object {
  $dest=New-Item -ItemType Directory "$dir/$($_.Name)"
  Get-ChildItem $_.FullName -Filter "LICENSE*" -Recurse -File | Copy-Item -Destination $dest

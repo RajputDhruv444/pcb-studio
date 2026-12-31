@@ -40,6 +40,11 @@ try {
   await click("Compile and send");
   await page.getByText("esp32s3 >7:140").waitFor();
   await page.screenshot({ path: "docs/xtensa.png" });
+  await page.getByText("Run a position sequence").click();
+  await click("Compile and run sequence");
+  await page
+    .getByText(">9:037 >9:074 >9:111 >0:074 >1:037 >0:000", { exact: true })
+    .waitFor();
   await click("Robotics");
   await click("Arduino_UNO_R3");
   await page.getByText(/28 · D13/).waitFor();

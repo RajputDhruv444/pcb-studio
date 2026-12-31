@@ -31,3 +31,7 @@ The host is built with .NET 8 (MIT, see https://github.com/dotnet/runtime) and u
 ### Development and milling tools
 
 Pyclipper 1.3.0.post6 uses MIT terms for the Python wrapper and Boost Software License 1.0 for Clipper. Retain both sets of notices and verify the wheel contents before conveyance. The Debian development script installs SHA-256 pinned upstream Debian packages for Yosys, avr-libc, binutils-avr and gcc-avr locally. These executables are outside the Windows payload. Studio provides no hosted compiler service. Compilation is restricted to trusted local lessons.
+
+## Development toolchains
+
+The Debian lab provisions Yosys, AVR GCC and supporting packages via scripts/lab-tools.sh. scripts/xtensa-tools.sh pins the official [Espressif QEMU](https://github.com/espressif/qemu) and [Xtensa toolchain](https://github.com/espressif/crosstool-NG) archives by SHA-256. These tools are external to the Windows payload. Before redistributing them, inventory each included binary, runtime and ROM, preserve notices and satisfy applicable source obligations. Toolchain licenses do not automatically cover bundled firmware or ROM images.
