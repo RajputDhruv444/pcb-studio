@@ -159,3 +159,79 @@ export async function rollback(root, policy) {
   point(root, prev);
   return m;
 }
+
+// Re-read the active package from disk before showing it as verified.
+// No executable is launched, even after successful validation.
+export async function inspectStaged(root, policy) {
+  const id = current(root);
+  if (!id) throw Error("nothing staged");
+  const dir = join(root, id);
+  const m = manifest(
+    readFileSync(join(dir, "manifest")),
+    readFileSync(join(dir, "signature")),
+    policy,
+  );
+  await check(
+    createReadStream(join(dir, m.file)),
+    m,
+    async function (input) {
+      for await (const chunk of input) void chunk;
+    },
+    () => {},
+  );
+  return m;
+}
+
+// A trusted release service supplies the signed metadata independently.
+// Resolve the payload only from its canonical release and reject other hosts.
+export async function download(
+  root,
+  policy,
+  bytes,
+  sig,
+  { signal, progress, transport = fetch } = {},
+) {
+  bytes = Buffer.from(bytes);
+  sig = Buffer.from(sig);
+  const m = manifest(bytes, sig, policy);
+  const deadline = AbortSignal.timeout(15 * 60 * 1000);
+  const cancel = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const url = new URL(
+    "https://github.com/RajputDhruv444/pcb-studio/releases/download/v" +
+      m.version +
+      "/" +
+      m.file,
+  );
+  const options = {
+    redirect: "manual",
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    signal: cancel,
+  };
+  let response = await transport(url, options);
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
+    await response.body?.cancel();
+    const redirect = new URL(response.headers.get("location"));
+    if (
+      redirect.origin !== "https://release-assets.githubusercontent.com" ||
+      redirect.username ||
+      redirect.password
+    )
+      throw Error("untrusted redirect");
+    response = await transport(redirect, options);
+  }
+  const size = response.headers.get("content-length");
+  if (
+    response.status !== 200 ||
+    !response.body ||
+    (size !== null && size !== String(m.size))
+  ) {
+    await response.body?.cancel();
+    throw Error("download refused");
+  }
+  try {
+    return await stage(root, policy, bytes, sig, response.body, progress);
+  } finally {
+    if (!response.body.locked) await response.body.cancel().catch(() => {});
+  }
+}
