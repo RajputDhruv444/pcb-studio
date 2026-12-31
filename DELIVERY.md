@@ -84,7 +84,7 @@ The Windows workflow verifies upstream download hashes, builds a per-file PAYLOA
 
 ### Results on the development branch
 
-The development run after d413e1f passed 75 local pytest cases with ten warnings. The additional hierarchy regression and both multi-command QEMU target tests passed separately. CI runs the combined suite. [Linux checks at d413e1f](https://github.com/RajputDhruv444/pcb-studio/actions/runs/53002556332) passed.
+At 2e1a4f8 the combined suite passed **79 local pytest cases** in 342.84 seconds with ten warnings. The production frontend build, three Chromium suites, AVR tests and update tests passed. [Windows x64](https://github.com/RajputDhruv444/pcb-studio/actions/runs/53004116414), [Linux push](https://github.com/RajputDhruv444/pcb-studio/actions/runs/53004116458) and [Linux PR](https://github.com/RajputDhruv444/pcb-studio/actions/runs/53004121596) passed. Windows exercised wheel inventory and the disposable v0.2.0 migration. These checks do not qualify a release or verify a particular laptop.
 
 The application UI and worker at b74c0f1 passed **50 local pytest cases** with ten deprecation warnings, including the KiCad SWIG warning. TypeScript and Vite, the three Chromium suites, AVR tests, update staging and the Icarus bench passed locally. One browser launch during a concurrent rebuild timed out at initial load. Both capture and routing passed on a fresh run after the build. Installer changes at 8d4f33e leave the UI and worker unchanged.
 
