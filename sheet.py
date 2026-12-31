@@ -93,14 +93,26 @@ def compile_sheet(sheet, run):
     return _emit(sheet["id"], validate_sheet(sheet), run)
 
 
-def _emit(identity, checked, run, *, unwired=False):
+def _emit(identity, checked, run, *, unwired=False, block=None):
     root = uuid5(NAMESPACE_URL, "pcb-studio/" + str(identity)[:64])
+    if block:
+        block.build(root, checked)
     defs = {}
     objects = []
     expected = {}
     unused = set()
     for part, f, d, symbol, pins in checked:
         key, ref = part["key"], part["ref"]
+        fp = d["fp"]
+        instance = str(root)
+        child = block and ref in block.refs
+        if block:
+            objects = block.child if child else block.parent
+            if child:
+                instance += "/" + str(block.block)
+            new, fp = block.names[ref]
+            symbol = symbol.replace('"' + key + '"', '"' + new + '"', 1)
+            key = new
         defs[key] = symbol
         sid = uuid5(root, ref)
         x, y = part["x"] * 0.254, part["y"] * 0.254
@@ -111,7 +123,7 @@ def _emit(identity, checked, run, *, unwired=False):
         for name, value, dx, dy in [
             ("Reference", ref, 5, -6),
             ("Value", part["value"], 5, 6),
-            ("Footprint", d["fp"], 0, 0),
+            ("Footprint", fp, 0, 0),
         ]:
             hide = "(hide yes)" if name == "Footprint" else ""
             fields += f'(property "{name}" {json.dumps(value, ensure_ascii=False)} (at {x + dx:.4f} {y + dy:.4f} 0) (effects (font (size 1.27 1.27)){hide}))'
@@ -119,7 +131,7 @@ def _emit(identity, checked, run, *, unwired=False):
             f'(pin {json.dumps(num)} (uuid "{uuid5(sid, num)}"))' for *_, num in pins
         )
         objects.append(
-            f'(symbol (lib_id "{key}")(at {x:.4f} {y:.4f} {angle}){mirror}(unit 1)(in_bom yes)(on_board yes)(uuid "{sid}"){fields}{numbers}(instances(project "board"(path "/{root}"(reference "{ref}")(unit 1)))))'
+            f'(symbol (lib_id "{key}")(at {x:.4f} {y:.4f} {angle}){mirror}(unit 1)(in_bom yes)(on_board yes)(uuid "{sid}"){fields}{numbers}(instances(project "board"(path "/{instance}"(reference "{ref}")(unit 1)))))'
         )
         if unwired:
             continue
@@ -139,7 +151,7 @@ def _emit(identity, checked, run, *, unwired=False):
             expected[ref, num] = label
             if part.get("externalSupply"):
                 if (
-                    key != "Connector_Generic:Conn_01x02"
+                    part["key"] != "Connector_Generic:Conn_01x02"
                     or ref != "J1"
                     or part["nets"] != {"1": "VCC", "2": "GND"}
                 ):
@@ -149,18 +161,26 @@ def _emit(identity, checked, run, *, unwired=False):
                 defs["power:PWR_FLAG"] = definition("power:PWR_FLAG", flat=True)[0]
                 flag = "#FLG0" + num
                 objects.append(
-                    f'(symbol (lib_id "power:PWR_FLAG")(at {x + dx:.4f} {y + dy:.4f} 0)(unit 1)(in_bom no)(on_board no)(uuid "{uuid5(root, flag)}")(property "Reference" "{flag}" (at {x + dx:.4f} {y + dy:.4f} 0)(effects(font(size 1 1))(hide yes)))(property "Value" "PWR_FLAG" (at {x + dx:.4f} {y + dy - 3:.4f} 0)(effects(font(size 1 1))))(pin "1"(uuid "{uuid4()}"))(instances(project "board"(path "/{root}"(reference "{flag}")(unit 1)))))'
+                    f'(symbol (lib_id "power:PWR_FLAG")(at {x + dx:.4f} {y + dy:.4f} 0)(unit 1)(in_bom no)(on_board no)(uuid "{uuid5(root, flag)}")(property "Reference" "{flag}" (at {x + dx:.4f} {y + dy:.4f} 0)(effects(font(size 1 1))(hide yes)))(property "Value" "PWR_FLAG" (at {x + dx:.4f} {y + dy - 3:.4f} 0)(effects(font(size 1 1))))(pin "1"(uuid "{uuid4()}"))(instances(project "board"(path "/{instance}"(reference "{flag}")(unit 1)))))'
                 )
             direction = (int(orientation) + angle + 180) % 360
             if mirrored:
                 direction = (180 - direction) % 360
+            if child and label in block.ports:
+                objects.append(
+                    f'(hierarchical_label "{label}"(shape bidirectional)(at {x + dx:.4f} {y + dy:.4f} {direction})(effects(font(size 1.27 1.27)))(uuid "{uuid4()}"))'
+                )
+                continue
             objects.append(
                 f'(global_label "{label}"(shape bidirectional)(at {x + dx:.4f} {y + dy:.4f} {direction})(effects(font(size 1.27 1.27))(justify left))(uuid "{uuid4()}"))'
             )
-    Path(sch).write_text(
-        f'(kicad_sch(version 20250114)(generator "pcb_studio")(uuid "{root}")(paper "A4")(lib_symbols {"".join(defs.values())}){"".join(objects)}(sheet_instances(path "/"(page "1"))))',
-        encoding="utf8",
-    )
+    if block:
+        block.write(defs)
+    else:
+        Path(sch).write_text(
+            f'(kicad_sch(version 20250114)(generator "pcb_studio")(uuid "{root}")(paper "A4")(lib_symbols {"".join(defs.values())}){"".join(objects)}(sheet_instances(path "/"(page "1"))))',
+            encoding="utf8",
+        )
     _, actual = read_nets(run)
     if not unwired and (
         set(actual) != set(expected) | unused

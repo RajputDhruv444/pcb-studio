@@ -479,3 +479,65 @@ footer {
   width: 100%;
   min-width: 0;
 }
+.professional {
+  width: min(940px, 94vw);
+  max-height: 92vh;
+  padding: 22px 26px;
+}
+.proTitle,
+.moduleRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.proTitle h2 {
+  margin: 0;
+}
+.proColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.professional fieldset {
+  min-width: 0;
+  border-radius: 10px;
+  margin: 0;
+}
+.professional legend {
+  font-weight: 650;
+  padding: 0 8px;
+}
+.professional p {
+  line-height: 1.45;
+}
+.professional details {
+  margin-top: 14px;
+}
+.professional summary {
+  color: var(--accent);
+  padding: 10px 2px;
+}
+.moduleRow {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.moduleRow b {
+  flex: 1;
+}
+.professional .groupParts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.groupParts button {
+  grid-column: 1/-1;
+}
+.groupParts input {
+  width: auto;
+}
+@media (max-width: 850px) {
+  .proColumns {
+    grid-template-columns: 1fr;
+  }
+}

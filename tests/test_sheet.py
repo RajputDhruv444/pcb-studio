@@ -165,3 +165,56 @@ def test_native_module_starters(tmp_path):
         assert (folder / "board.kicad_pro").is_file()
         assert "keepout" in (folder / "board.kicad_pcb").read_text()
         assert "NOT FOR FABRICATION" in (folder / "DRAFT.txt").read_text()
+
+
+def test_hierarchy(tmp_path):
+    import subprocess
+    from app import root
+    from pypdf import PdfReader
+
+    s = json.loads((root / "desktop/indicator.json").read_bytes())
+    b = post("generate", sheet=s, auto=True, count=2)
+    d = post("hierarchy", sheet=s, board=b["board"], children=["R1", "D1"])
+    assert d["erc"] == d["opens"] == d["findings"] == 0
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(d["download"]))) as z:
+        assert z.testzip() is None
+        assert len(PdfReader(io.BytesIO(z.read("schematic.pdf"))).pages) == 2
+        assert b'(pin "GND"' in z.read("board.kicad_sch")
+        assert b'(hierarchical_label "VCC"' in z.read("circuit.kicad_sch")
+        assert b"Studio_Device:R" in z.read("circuit.kicad_sch")
+        assert len([n for n in z.namelist() if n.endswith(".kicad_mod")]) == 3
+        assert json.loads(z.read("basic.pcbstudio"))["board"] == b["board"]
+        after = post("inspect", board=z.read("board.kicad_pcb").decode())
+        assert sorted(after["tracks"], key=json.dumps) == sorted(
+            b["tracks"], key=json.dumps
+        )
+        z.extractall(tmp_path)
+    subprocess.run(
+        [
+            "kicad-cli",
+            "pcb",
+            "drc",
+            "--schematic-parity",
+            "--exit-code-violations",
+            "-o",
+            "check.txt",
+            "board.kicad_pcb",
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
+    for command, directory, count in [
+        (["sym", "export", "svg", "-o", "symbols", "Studio_Device.kicad_sym"], "symbols", 2),
+        (["fp", "export", "svg", "-o", "footprints", "--layers", "F.Cu,F.Silkscreen", "Studio.pretty"], "footprints", 3),
+    ]:
+        subprocess.run(["kicad-cli", *command], cwd=tmp_path, check=True)
+        drawings = list((tmp_path / directory).glob("*.svg"))
+        assert len(drawings) == count and all(b"<svg" in d.read_bytes() for d in drawings)
+    for refs in [[], ["X1"], ["D1", "R1", "J1"]]:
+        assert (
+            "error"
+            in client.post(
+                "/api",
+                json=dict(action="hierarchy", sheet=s, board=b["board"], children=refs),
+            ).json()
+        )

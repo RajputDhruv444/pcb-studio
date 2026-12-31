@@ -118,6 +118,7 @@ assert base64.b64decode(
 ).startswith(b"PK")
 
 assert call(action="professional", sheet=sheet, board=generated["board"])["opens"] == 0
+assert call(action="hierarchy", sheet=sheet, board=generated["board"], children=["R1", "D1"])["opens"] == 0
 for tool in ["kicad", "eeschema", "pcbnew", "gerbview", "pcb_calculator"]:
     assert (bin / (tool + ".exe")).exists(), tool
 subprocess.run(

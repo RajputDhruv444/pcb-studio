@@ -11,7 +11,54 @@ export function Professional({
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [working, run] = useState(false);
+  const [refs, select] = useState<string[]>([]);
   const [note, say] = useState("");
+  async function archive(target?: string) {
+    run(true);
+    say(
+      target
+        ? "Placing, routing and checking the carrier…"
+        : "Checking block pins, ERC and layout parity…",
+    );
+    try {
+      const data = await (
+        await request(
+          target
+            ? { action: "carrierCopy", target }
+            : {
+                action: "hierarchy",
+                board,
+                sheet: draft(),
+                children: refs,
+              },
+        )
+      ).json();
+      if (!data.download)
+        throw Error(data.error || "Unable to export the project");
+      const link = document.createElement("a");
+      link.download = target ? target + "-review.zip" : "studio-hierarchy.zip";
+      link.href = URL.createObjectURL(
+        new Blob([
+          Uint8Array.from(atob(data.download), (c) => c.charCodeAt(0)),
+        ]),
+      );
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      say(
+        (target ? "Carrier for review · ERC " : "Hierarchical copy · ERC ") +
+          data.erc +
+          " · DRC " +
+          data.findings +
+          " · open " +
+          data.opens +
+          ". Extract into a new folder before opening board.kicad_pro.",
+      );
+    } catch (e) {
+      say(String(e));
+    } finally {
+      run(false);
+    }
+  }
   async function launch(action: string) {
     run(true);
     say("Finish and close the native windows to return here.");
@@ -31,7 +78,14 @@ export function Professional({
   }
   return (
     <>
-      <button disabled={busy} onClick={() => modal.current?.showModal()}>
+      <button
+        disabled={busy}
+        onClick={() => {
+          select([]);
+          say("");
+          modal.current?.showModal();
+        }}
+      >
         Basic / Professional
       </button>
       <dialog
@@ -42,80 +96,141 @@ export function Professional({
           if (working) e.preventDefault();
         }}
       >
-        <h2>Professional · KiCad 9</h2>
-        <p>
-          Use a dedicated local project folder. Close other editors first. Open
-          only trusted designs.
-        </p>
-        {!native && (
-          <p>
-            Native tools require the Windows desktop build. Basic mode is
-            available here.
-          </p>
-        )}
-        <fieldset disabled={!native || working}>
-          <button
-            className="primary"
-            disabled={!board}
-            onClick={() => launch("professional")}
-          >
-            Continue from Basic in a new folder
+        <div className="proTitle">
+          <div>
+            <h2>Professional workspace</h2>
+            <small>KiCad 9 · local project tools</small>
+          </div>
+          <button disabled={working} onClick={() => modal.current?.close()}>
+            Return to Basic
           </button>
-          <p>
-            Checks the current Sheet against the PCB. Uses default project
-            rules. Unrouted nets and DRC findings may remain. Basic keeps its
-            own copy.
-          </p>
-          <button onClick={() => launch("manager")}>
-            Back up and open a KiCad project
-          </button>
-          <p>
-            Project Manager opens both editors in the same project. Use
-            Schematic Editor for hierarchy, symbols and SPICE. Use Update PCB
-            from Schematic (F8) to review changes before applying.
-          </p>
-          <p>
-            Open PCB Editor for footprint libraries, stack-up, rules,
-            interactive routing, pairs, tuning and zones. Use Alt+3 for 3D.
-            Component bodies require matching models.
-          </p>
-          <div>
-            <button onClick={() => launch("gerber")}>Gerber viewer</button>
-            <button onClick={() => launch("calculator")}>PCB calculator</button>
-          </div>
-          <h3>UART evaluation carriers · engineering review</h3>
-          <div>
-            <button onClick={() => launch("carrier32")}>ESP32 carrier</button>
-            <button onClick={() => launch("carrierS3")}>
-              ESP32-S3 carrier
-            </button>
-          </div>
-          <p>
-            External regulated 3.3 V only. Includes reset, boot, UART, GPIO4 and
-            a ground pour. Requires 0.20 mm drills. Inspect the antenna
-            overhang, local silkscreen changes and DRAFT.txt before use. No USB
-            or RF qualification.
-          </p>
-          <h3>Module drafts · not for fabrication</h3>
-          <div>
-            <button onClick={() => launch("esp32")}>ESP32-WROOM-32E</button>
-            <button onClick={() => launch("esp32s3")}>ESP32-S3-WROOM-1</button>
-          </div>
-          <p>
-            Creates a matching symbol and footprint with antenna keepout.
-            Unwired module only. Design the supply, boot and programming
-            circuits. Resolve ERC and DRC findings before use.
-          </p>
-        </fieldset>
-        <p role="status">{note}</p>
-        <p>
-          Keep the native folder as the master. For a linked flat sheet use
-          Sheet → Compare native pair after F8. For carriers import a saved PCB
-          for inspection only. Never overwrite the master with a Basic export.
+        </div>
+        <p role="status">
+          {note ||
+            (native
+              ? "Close other editors before opening a trusted project."
+              : "Native editors require Windows. Project exports are available here.")}
         </p>
-        <button disabled={working} onClick={() => modal.current?.close()}>
-          Return to Basic
-        </button>
+        <div className="proColumns">
+          <div>
+            <fieldset disabled={!native || working}>
+              <legend>Projects</legend>
+              <button
+                className="primary"
+                disabled={!board}
+                onClick={() => launch("professional")}
+              >
+                Continue from Basic in a new folder
+              </button>
+              <p>
+                Checks sheet pins, ERC and parity. Review open nets and DRC in
+                the bundled PCB editor.
+              </p>
+              <button onClick={() => launch("manager")}>
+                Back up and open a KiCad project
+              </button>
+              <p>
+                Save both editors after F8. For a linked flat project, use Sheet
+                → Compare native pair to review the changes.
+              </p>
+              <div>
+                <button onClick={() => launch("gerber")}>Gerber viewer</button>
+                <button onClick={() => launch("calculator")}>
+                  PCB calculator
+                </button>
+              </div>
+            </fieldset>
+            <details>
+              <summary>Create hierarchical project copy</summary>
+              <p>
+                Start with a generated Basic board. Choose the parts to move
+                onto the Circuit child sheet. Shared nets become sheet pins.
+                Keep at least one part on the parent. The copy includes editable
+                local symbol and footprint libraries and retains the existing
+                routing. Changes stay in the copy.
+              </p>
+              <fieldset disabled={working} className="groupParts">
+                {draft().parts.map((p) => (
+                  <label key={p.ref}>
+                    <input
+                      type="checkbox"
+                      checked={refs.includes(p.ref)}
+                      onChange={(e) =>
+                        select(
+                          e.target.checked
+                            ? [...refs, p.ref]
+                            : refs.filter((r) => r !== p.ref),
+                        )
+                      }
+                    />
+                    {p.ref} · {p.value}
+                  </label>
+                ))}
+                <button
+                  onClick={() => archive()}
+                  disabled={
+                    !board ||
+                    !refs.length ||
+                    refs.length >= draft().parts.length
+                  }
+                >
+                  Export two-sheet project
+                </button>
+              </fieldset>
+            </details>
+          </div>
+          <div>
+            <fieldset disabled={working}>
+              <legend>UART evaluation carriers</legend>
+              <p>
+                Routed two-layer projects with reset, boot, GPIO4, UART and
+                ground plane. External regulated 3.3 V only.
+              </p>
+              {["ESP32", "ESP32-S3"].map((name, i) => {
+                const op = i ? "carrierS3" : "carrier32";
+                return (
+                  <div className="moduleRow" key={op}>
+                    <b>{name}</b>
+                    <button
+                      onClick={() => archive(op)}
+                      aria-label={"Download " + name + " review project"}
+                    >
+                      ↓ Project ZIP
+                    </button>
+                    <button
+                      disabled={!native}
+                      onClick={() => launch(op)}
+                      aria-label={"Open " + name + " carrier"}
+                    >
+                      Open
+                    </button>
+                  </div>
+                );
+              })}
+              <p>
+                Review DRAFT.txt, antenna overhang, footprint differences and
+                0.20 mm drill capability. No USB, RF or hardware qualification.
+              </p>
+            </fieldset>
+            <details>
+              <summary>Unwired module starters</summary>
+              <fieldset disabled={!native || working}>
+                <p>
+                  Symbol, footprint and antenna keepout only. Complete the
+                  electrical design before use.
+                </p>
+                <button onClick={() => launch("esp32")}>ESP32-WROOM-32E</button>
+                <button onClick={() => launch("esp32s3")}>
+                  ESP32-S3-WROOM-1
+                </button>
+              </fieldset>
+            </details>
+          </div>
+        </div>
+        <p>
+          Use a dedicated folder. Keep native project files as the master. Basic
+          exports use separate rules.
+        </p>
       </dialog>
     </>
   );

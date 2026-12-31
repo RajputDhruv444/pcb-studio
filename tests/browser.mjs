@@ -42,7 +42,7 @@ try {
   await click("BOM");
   await page.getByLabel("price").first().fill("1.25");
   await page.getByText(/priced subtotal [12]\.\d+/).waitFor();
-  await page.locator("summary").click();
+  await page.locator(".projects summary").click();
   page.once("dialog", (d) => d.accept("Monitor baseline"));
   await click("Save revision");
   await page.getByText("Monitor baseline", { exact: false }).first().waitFor();

@@ -79,7 +79,15 @@ def cli(*args):
 file = Path("board.kicad_pcb")
 
 
-def main(q):
+def main(q, *, children=None):
+    if q.get("action") == "carrierCopy":
+        from carriers import archive
+
+        return archive(q["target"], main, run)
+    if q.get("action") == "hierarchy":
+        from hierarchy import archive
+
+        return archive(q, main, run)
     if q.get("action") == "xtensa":
         from xtensa_lab import lesson
 
@@ -296,7 +304,18 @@ def main(q):
     if attached:
         from sheet import compile_sheet
 
-        _, _, expected, issues = compile_sheet(q["sheet"], run)
+        if action == "professional" and children:
+            from hierarchy import Block
+            from sheet import validate_sheet, _emit
+
+            _, _, expected, issues = _emit(
+                q["sheet"]["id"],
+                validate_sheet(q["sheet"]),
+                run,
+                block=Block(b, children),
+            )
+        else:
+            _, _, expected, issues = compile_sheet(q["sheet"], run)
         current = {
             (f.GetReference(), pad.GetNumber()): pad.GetNetname()
             for f in b.GetFootprints()

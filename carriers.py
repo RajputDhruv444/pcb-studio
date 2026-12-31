@@ -202,3 +202,40 @@ DRC warnings: {len(report["violations"])}. See report.json. No hardware or RF qu
         drc=len(report["violations"]),
         opens=len(report["unconnected_items"]),
     )
+
+
+def archive(target, process, run):
+    """Download a review project without requiring a desktop editor."""
+    from zipfile import ZipFile, ZIP_DEFLATED
+    import base64
+
+    if target not in ("carrier32", "carrierS3"):
+        raise ValueError("Unknown module")
+    result = process({"action": target})
+    run(
+        "kicad-cli",
+        "sch",
+        "export",
+        "pdf",
+        "-o",
+        "schematic.pdf",
+        str(Path("board.kicad_sch").resolve()),
+    )
+    with ZipFile("carrier.zip", "w", ZIP_DEFLATED) as z:
+        for f in [
+            "board.kicad_pro",
+            "board.kicad_sch",
+            "board.kicad_pcb",
+            "schematic.pdf",
+            "erc.json",
+            "report.json",
+            "nets.xml",
+            "DRAFT.txt",
+        ]:
+            z.write(f)
+    return dict(
+        download=base64.b64encode(Path("carrier.zip").read_bytes()).decode(),
+        erc=result["erc"],
+        findings=result["drc"],
+        opens=result["opens"],
+    )

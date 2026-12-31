@@ -41,8 +41,27 @@ try {
   await page.locator(".busy").waitFor({ state: "hidden" });
   await click("Generate PCB");
   await page.getByText("Findings · 0").waitFor();
+  await click("Basic / Professional");
+  const dashboard = page.getByRole("dialog");
+  await dashboard.getByText("Create hierarchical project copy").click();
+  await dashboard.getByLabel(/R1 ·/).check();
+  await dashboard.getByLabel(/D1 ·/).check();
+  const exportProject = page.waitForEvent("download");
+  await click("Export two-sheet project");
+  assert.equal(
+    (await exportProject).suggestedFilename(),
+    "studio-hierarchy.zip",
+  );
+  await dashboard
+    .getByText(/Hierarchical copy · ERC 0 · DRC 0 · open 0/)
+    .waitFor();
+  await page.screenshot({ path: "docs/professional.png" });
+  const carrier = page.waitForEvent("download");
+  await click("Download ESP32-S3 review project");
+  assert.equal((await carrier).suggestedFilename(), "carrierS3-review.zip");
+  await click("Return to Basic");
   await click("Sheet");
-  await page.getByText("R1 · 470R", { exact: true }).first().click();
+  await page.getByText("R1 · 470R", { exact: true }).filter({ visible: true }).first().click();
   page.once("dialog", (d) => d.accept("510R"));
   await click("Edit value · 470R");
   await click("Review PCB update");
@@ -61,6 +80,7 @@ try {
   await page.locator('[data-pin="D1.2"]').waitFor();
   await page
     .getByText(/R1 · 470R/)
+    .filter({ visible: true })
     .first()
     .waitFor();
   await page.getByText("0 open pins", { exact: false }).waitFor();
