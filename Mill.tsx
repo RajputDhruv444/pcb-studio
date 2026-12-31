@@ -14,9 +14,11 @@ type Proof = {
 };
 export function Mill({
   board,
+  margin,
   save,
 }: {
   board: string;
+  margin: number;
   save: (name: string, contents: string) => void;
 }) {
   const [proof, set] = useState<Proof>(),
@@ -27,7 +29,7 @@ export function Mill({
   const outline = mode === "outline";
   const fields = {
     tool: ["Cutter diameter", outline ? 1 : 0.15],
-    margin: ["Stock margin", 4],
+
     depth: ["Total depth", outline ? 1.7 : 0.08],
     step: ["Pass depth", outline ? 0.3 : 0.08],
     safe: ["Safe Z", 3],
@@ -45,8 +47,7 @@ export function Mill({
       <p>
         Experimental · straight end mill only. Rectangular boards, no vias or
         zones. G54 zero is the lower-left of oversized stock, Z zero at its top.
-        Center the board with the same margin on every edge. Drill files use a
-        different origin.
+        The drill preview uses the same stock coordinates.
       </p>
       <form
         onChange={() => {
@@ -63,7 +64,11 @@ export function Mill({
           error("");
           try {
             const d = await (
-              await request({ action: "mill", board, setup })
+              await request({
+                action: "mill",
+                board,
+                setup: { ...setup, margin },
+              })
             ).json();
             if (!d.paths) throw Error(d.error || "Missing toolpath");
             set(d);

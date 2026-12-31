@@ -15,6 +15,72 @@ export function Drill({
   board: string;
   save: (n: string, v: string) => void;
 }) {
+  const [margin, stock] = useState("4"),
+    [side, face] = useState("front");
+  const valid =
+    Number(margin) >= 1 &&
+    Number(margin) <= 30 &&
+    /^\d+(\.\d{1,3})?$/.test(margin);
+  return (
+    <div className="bench labspace">
+      <h2>Stock registration · G54</h2>
+      <label>
+        Shared stock margin (mm){" "}
+        <input
+          type="number"
+          min="1"
+          max="30"
+          step=".001"
+          value={margin}
+          onChange={(e) => stock(e.target.value)}
+        />
+      </label>
+      <p>
+        Zero at the lower-left of the stock, Z zero at the top. Center the board
+        with equal margins. Flip about the vertical centerline for rear cuts.
+        Use repeatable alignment pins or stops. Cut the outline last.
+      </p>
+      {valid ? (
+        <>
+          <Mill
+            key={margin + board}
+            board={board}
+            save={save}
+            margin={Number(margin)}
+          />
+          <hr />
+          <label>
+            Drill face{" "}
+            <select value={side} onChange={(e) => face(e.target.value)}>
+              <option value="front">Front</option>
+              <option value="back">Rear · flipped left to right</option>
+            </select>
+          </label>
+          <DrillProof
+            key={side + margin + board}
+            board={board}
+            save={save}
+            side={side}
+            margin={Number(margin)}
+          />
+        </>
+      ) : (
+        <p role="alert">Enter 1–30 mm with up to three decimals.</p>
+      )}
+    </div>
+  );
+}
+function DrillProof({
+  board,
+  save,
+  margin,
+  side,
+}: {
+  board: string;
+  save: (n: string, v: string) => void;
+  margin: number;
+  side: string;
+}) {
   const [plan, set] = useState<Plan>(),
     [err, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -25,7 +91,7 @@ export function Drill({
     fail("");
     try {
       let d = await (
-        await request({ action: "drillProof", board, setup })
+        await request({ action: "drillProof", board, setup, margin, side })
       ).json();
       if (!d.holes) throw Error(d.error || "Invalid result");
       set(d);
@@ -36,9 +102,7 @@ export function Drill({
     }
   }
   return (
-    <div className="bench labspace">
-      <Mill board={board} save={save} />
-      <hr />
+    <div>
       <h2>CNC Milling · round drills</h2>
       <p>
         Experimental dry-run only · KiCad metric Excellon · two-layer rectangle
@@ -59,7 +123,7 @@ export function Drill({
       {plan && (
         <>
           <p>
-            {plan.holes.length} holes · {plan.w} × {plan.h} mm ·{" "}
+            {plan.holes.length} holes · stock {plan.w} × {plan.h} mm ·{" "}
             {plan.travel ?? "—"} mm between selected centers
           </p>
           <svg
@@ -67,8 +131,10 @@ export function Drill({
             viewBox={[-1, -1, plan.w + 2, plan.h + 2].join(" ")}
           >
             <rect
-              width={plan.w}
-              height={plan.h}
+              x={margin}
+              y={margin}
+              width={plan.w - 2 * margin}
+              height={plan.h - 2 * margin}
               stroke="#60a8a2"
               fill="#102b36"
               strokeWidth=".15"
@@ -151,7 +217,11 @@ export function Drill({
             set. No automatic spindle ramp or collision check.
           </p>
           <pre>{plan.program}</pre>
-          <button onClick={() => save("experimental-drill.nc", plan.program!)}>
+          <button
+            onClick={() =>
+              save(`experimental-${side}-drill-${tool}mm.nc`, plan.program!)
+            }
+          >
             Save experimental toolpath
           </button>
         </>

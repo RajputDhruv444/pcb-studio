@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import tarfile
 import urllib.request
 
 # Upstream GitHub release asset digests and compressed byte counts.
@@ -88,9 +89,21 @@ def install(pack):
             for asset in PACKS[pack]:
                 file = Path(job) / Path(asset[0]).name
                 download(asset, file)
-                subprocess.run([Path(os.environ["SystemRoot"]) / "System32/tar.exe",
-                                "-xf", file, "-C", stage], timeout=360, check=True,
-                               creationflags=subprocess.CREATE_NO_WINDOW)
+                if file.name.endswith(".tar.xz"):
+                    # Windows Server 2022 bsdtar cannot decode XZ.
+                    with tarfile.open(file, "r:xz") as archive:
+                        for member in archive:
+                            if not (member.isdir() or member.isfile()) or not (
+                                stage / member.name
+                            ).resolve().is_relative_to(stage.resolve()):
+                                raise ValueError("Unsafe tool archive entry")
+                            archive.extract(member, stage)
+                else:
+                    result = subprocess.run([Path(os.environ["SystemRoot"]) / "System32/tar.exe",
+                                             "-xf", file, "-C", stage], timeout=360,
+                                            capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                    if result.returncode:
+                        raise ValueError(result.stderr.decode(errors="replace")[-500:])
             paths = {n: str(locate(stage, n).relative_to(stage)) for n in TOOLS[pack]}
             (stage / "tools.json").write_text(json.dumps(paths))
             stage.rename(final)

@@ -6,7 +6,7 @@ from design import library
 from sheet import compile_sheet
 
 
-def propose(q, run):
+def propose(q, run, *, graph=None):
     text = q["description"].strip().lower()
     parts = []
 
@@ -37,7 +37,13 @@ def propose(q, run):
     from design_search import propose_passive
 
     custom = propose_passive(text, part, supply)
-    if custom:
+    if graph is not None:
+        from logic_tools import physical_logic
+        supply("VCC", "3.3V")
+        parts[0]["externalSupply"] = True
+        parts[0].update(x=120, y=100)
+        note = physical_logic(graph, part)
+    elif custom:
         note = custom
     elif match:
         voltage = float(match[1])
@@ -112,7 +118,7 @@ def propose(q, run):
         raise ValueError(
             "Use a listed pattern. No other circuit or constraints inferred."
         )
-    sheet = dict(version=1, id=str(uuid4()), parts=parts, w=60, h=45)
+    sheet = dict(version=1, id=str(uuid4()), parts=parts, w=85 if graph else 60, h=60 if graph else 45)
     _, checked, _, issues = compile_sheet(sheet, run)
     for part, _, description, _, _ in checked:
         part["pins"] = description["pins"]

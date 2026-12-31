@@ -9,9 +9,13 @@ import buttonHex from "./firmware/2.hex?raw";
 import adc from "./firmware/3.hex?raw";
 import code from "./firmware/lab.c?raw";
 import servo from "./firmware/4.hex?raw";
-const samples = [blink, buttonHex, adc, servo];
+import alarm from "./firmware/5.hex?raw";
+import motor from "./firmware/6.hex?raw";
+const samples = [blink, buttonHex, adc, servo, alarm, motor];
 const initial = {
   servoUs: 0,
+  echoUs: 0,
+  motor: 0,
   led: false,
   serial: "",
   edges: 0,
@@ -25,6 +29,7 @@ export function Firmware() {
     [playing, set] = useState(false),
     [result, update] = useState(initial),
     [button, press] = useState(false),
+    [cm, range] = useState(20),
     [volts, change] = useState(0),
     [error, fail] = useState("");
   const [compiling, build] = useState(false),
@@ -50,8 +55,8 @@ export function Firmware() {
   const worker = useRef<Worker | null>(null);
   useEffect(() => () => worker.current?.terminate(), []);
   useEffect(() => {
-    worker.current?.postMessage({ input: true, button, volts });
-  }, [button, volts]);
+    worker.current?.postMessage({ input: true, button, volts, cm });
+  }, [button, volts, cm]);
   function stop() {
     worker.current?.terminate();
     worker.current = null;
@@ -76,7 +81,7 @@ export function Firmware() {
         fail("Emulator stopped unexpectedly. Reset or choose a different HEX.");
       };
       w.postMessage({ hex });
-      w.postMessage({ input: true, button, volts });
+      w.postMessage({ input: true, button, volts, cm });
     }
     worker.current.postMessage({ play: !playing });
     set(!playing);
@@ -104,12 +109,14 @@ export function Firmware() {
             "Button → LED",
             "Analog threshold",
             "Servo · A0 → D9",
+            "Ultrasonic alarm · D3/D4 → D13",
+            "H-bridge · A0 speed and D2 reverse",
           ].map((s, i) => (
             <option key={s} value={i}>
               {s}
             </option>
           ))}
-          {selection === 4 && <option value={4}>Imported HEX</option>}
+          {selection === 6 && <option value={6}>Imported HEX</option>}
         </select>
         <label>
           Import HEX
@@ -124,7 +131,7 @@ export function Firmware() {
               if (!f.size || f.size > 160000)
                 return fail("Choose a nonempty HEX under 160 KB");
               stamp("");
-              choose(4);
+              choose(6);
               setHex(await f.text());
             }}
           />
@@ -138,6 +145,30 @@ export function Firmware() {
       <div className="labgrid">
         <article>
           <h3>Virtual inputs</h3>
+          <label>
+            Ultrasonic target · {cm ? cm + " cm" : "no echo"}
+            <input
+              type="range"
+              aria-label="Ultrasonic distance"
+              min={0}
+              max={400}
+              step={2}
+              value={cm}
+              onChange={(e) => range(+e.target.value)}
+            />
+          </label>
+          <p>
+            D3 trigger → D4 echo · {result.echoUs} µs. Alarm below 30 cm. UART A
+            = near, . = clear, ? = timeout.
+          </p>
+          <p>
+            H-bridge D5 enable · D6/D7 direction · signed drive {result.motor}%
+          </p>
+          <meter min={-100} max={100} value={result.motor} />
+          <small>
+            Ideal pulse timing and logic only. No acoustic reflections or motor
+            dynamics.
+          </small>
           <label>
             <input
               type="checkbox"
@@ -197,7 +228,7 @@ export function Firmware() {
           Trusted local lessons only · ATmega328P. Select an example before
           compiling. Editing leaves the current HEX unchanged.
         </p>
-        <button disabled={compiling || selection === 4} onClick={compile}>
+        <button disabled={compiling || selection === 6} onClick={compile}>
           {compiling ? "Compiling…" : "Compile and load HEX"}
         </button>
         <p role="status">{built}</p>

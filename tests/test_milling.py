@@ -71,3 +71,27 @@ def test_mirror():
                 < 0.01
                 for path in back["paths"]
             )
+
+
+def test_registered_drill_faces():
+    board = (root / "examples/indicator.kicad_pcb").read_text()
+    setup = dict(tool=1, x=100, y=100, z=10, safe=4, depth=1.8,
+                 limit=2, feed=60, rpm=9000)
+
+    def drill(side, margin, travel=100):
+        return client.post("/api", json=dict(action="drillProof", board=board,
+            side=side, margin=margin, setup={**setup, "x": travel})).json()
+
+    local = drill("front", 0)
+    front = drill("front", 4.5)
+    rear = drill("back", 4.5)
+    assert front["w"] == local["w"] + 9
+    for (x, y, d), (a, b, _), (r, s, _) in zip(
+        local["holes"], front["holes"], rear["holes"], strict=True
+    ):
+        assert round(x + 4.5, 6) == a and round(y + 4.5, 6) == b == s
+        assert round(a + r, 6) == round(front["w"], 6)
+        if d == 1:
+            assert f"G0 X{r} Y{s}" in rear["program"]
+    assert "error" in drill("front", 4.5, local["w"])
+    assert "error" in drill("back", -1)

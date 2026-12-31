@@ -81,11 +81,11 @@ def call(**request):
 
 
 env["PCB_DESKTOP_LAB"] = "1"
-for pack in ("avr", "esp", "logic"):
+def verify_pack(pack):
     print(f"::notice::Installing {pack}", flush=True)
     assert call(action="installLab", pack=pack)["installed"] == pack
     if pack == "avr":
-        for number in range(1, 5):
+        for number in range(1, 7):
             compiled = call(action="compileAVR", example=number,
                             source=Path("firmware/lab.c").read_text())
             assert compiled["hex"].strip().endswith(":00000001FF")
@@ -100,6 +100,20 @@ for pack in ("avr", "esp", "logic"):
         result = call(action="synthesize", hdl=hdl)
         assert result["vector"] == "0110" and "$enddefinitions" in result["vcd"]
     print(f"::notice::Windows {pack} execution passed", flush=True)
+    if pack == "logic":
+        adder = call(action="synthesize", hdl=Path("logic/adder.v").read_text())
+        assert adder["vector"] == "0010100110010111" and len(adder["cells"]) == 5
+
+
+failures = []
+for pack in ("avr", "esp", "logic"):
+    try:
+        verify_pack(pack)
+    except Exception as exc:
+        failures.append(pack)
+        print(f"::error::{pack} pack {str(exc)[:1000]}", flush=True)
+if failures:
+    raise RuntimeError(f"Windows execution failed for {failures}")
 env.pop("PCB_DESKTOP_LAB")
 
 assert len(call(action="library", key="Timer:NE555P")["pads"]) == 8

@@ -58,12 +58,15 @@ try {
     );
   await click("Simulate with Icarus");
   await page.getByText(/Icarus \+ Yosys .*0110/).waitFor();
-  await page.screenshot({path:"docs/logic-wave.png"});
+  await page.screenshot({ path: "docs/logic-wave.png" });
   await click("Synthesize and map with Yosys");
   await page
     .getByText(/SN74LVC1G86DBVR/)
     .first()
     .waitFor();
+  await click("Full adder · sum and carry");
+  await click("Synthesize and map with Yosys");
+  await page.getByText(/5 discrete LVC gates/).waitFor();
   await click("AI Designer");
   await click("Propose and check ERC");
   await page.getByText(/KiCad netlist matched/).waitFor();
@@ -75,6 +78,9 @@ try {
   await click("CNC Milling");
   await click("Inspect drill geometry");
   await page.getByText(/6 holes/).waitFor();
+  await page.getByLabel("Drill face").selectOption("back");
+  await click("Inspect drill geometry");
+  await page.getByText(/6 holes · stock/).waitFor();
   await click("Lab");
   await page.getByLabel("Circuit model").selectOption("npn");
   await page.getByLabel("Analysis").selectOption("dc");

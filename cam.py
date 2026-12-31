@@ -12,6 +12,8 @@ def drill(board, cli, q):
         or not isinstance(edges[0], p.PCB_SHAPE)
         or edges[0].GetShape() != p.SHAPE_T_RECT
         or board.GetCopperLayerCount() != 2
+        or any(g.GetLayer() == p.Edge_Cuts for f in board.GetFootprints()
+               for g in f.GraphicalItems())
     ):
         raise ValueError("Use a single rectangular two-layer board")
     e = edges[0]
@@ -77,7 +79,18 @@ def drill(board, cli, q):
             math.hypot(x - a, y - b) <= (d + c) / 2 for a, b, c in holes[:i]
         ):
             raise ValueError("Drill collision or edge crossing")
-    result = dict(holes=holes, w=w, h=h)
+    # Older callers use board-local coordinates. The desktop always supplies
+    # the same stock margin to all three operations.
+    margin = float(q.get("margin", 0))
+    side = q.get("side", "front")
+    if not math.isfinite(margin) or not 0 <= margin <= 30 or round(margin, 3) != margin:
+        raise ValueError("Invalid stock margin")
+    if side not in ("front", "back"):
+        raise ValueError("Choose the stock face")
+    holes = [(round(margin + (w - x if side == "back" else x), 6),
+              round(margin + y, 6), d) for x, y, d in holes]
+    w, h = w + 2 * margin, h + 2 * margin
+    result = dict(holes=holes, w=w, h=h, margin=margin, side=side)
     if "setup" not in q:
         return result
     cfg = q["setup"]
@@ -106,6 +119,7 @@ def drill(board, cli, q):
         )
     program = [
         f"(EXPERIMENTAL DRY RUN - TOOL {tool} MM)",
+        f"({side} DRILL MARGIN {margin} MM)",
         "G21 G90 G17 G94 G40 G49 G80 G54",
         f"G0 Z{safe}",
         f"M3 S{int(rpm)}",

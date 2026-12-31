@@ -22,3 +22,21 @@ for (const voltage of [0, 2.5, 5, 0]) {
   assert(Math.abs(servoUs - (1000 + voltage * 200)) < 3);
 }
 console.log("ATmega328P timer and ADC driven servo pulses passed");
+const alarm = machine(read(5));
+for (const [cm, expected] of [
+  [20, "A"],
+  [100, "."],
+  [0, "?"],
+  [10, "A"],
+]) {
+  const state = alarm(3200000, false, 0, cm);
+  assert.equal(state.serial.at(-1), expected);
+  assert.equal(state.led, expected === "A");
+  assert.equal(state.echoUs, cm * 58);
+}
+const motor = machine(read(6));
+assert.equal(motor(1600000, false, 0).motor, 0);
+assert.ok(motor(1600000, false, 5).motor > 85);
+assert.ok(motor(1600000, true, 5).motor < -85);
+assert.ok(Math.abs(motor(1600000, false, 2.5).motor - 50) < 10);
+console.log("Ultrasonic timing, UART, alarm and bidirectional PWM passed");

@@ -39,7 +39,7 @@ def test_unsupported_hdl():
         )
 
 
-@pytest.mark.parametrize("example", [1, 2, 3, 4])
+@pytest.mark.parametrize("example", [1, 2, 3, 4, 5, 6])
 def test_compile(example):
     d = call(
         "compileAVR", source=(root / "firmware/lab.c").read_text(), example=example
@@ -72,3 +72,17 @@ def test_position_sequence(cpu):
     assert run("90" * 32, 180)["frames"] == [">9:180", ">0:000"] * 32
     for seq, limit in [("", 1), ("١", 1), ("0" * 65, 1), ("1", True), ("1", 181)]:
         assert "error" in run(seq, limit)
+
+
+def test_full_adder():
+    hdl = (root / "logic/adder.v").read_text()
+    d = call("synthesize", hdl=hdl)
+    assert d.get("vector") == "0010100110010111", d.get("error")
+    assert len(d["cells"]) == 5 and "$enddefinitions" in d["vcd"]
+    b = call("generate", sheet=d["sheet"], count=2, auto=True)
+    assert not b.get("error"), b.get("error")
+    assert not b["report"]["schematic_parity"] and not b["report"]["unconnected_items"]
+    assert not [v for v in b["report"]["violations"] if v["severity"] == "error"]
+    for part in d["sheet"]["parts"]:
+        pads = next(f["pads"] for f in b["parts"] if f["ref"] == part["ref"])
+        assert {p["num"]: p["net"] for p in pads} == part["nets"]

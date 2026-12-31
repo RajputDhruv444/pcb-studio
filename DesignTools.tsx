@@ -3,6 +3,7 @@ import { LabPack } from "./LabPack";
 import React, { useState } from "react";
 import { request } from "./bridge";
 import type { Drawing } from "./Sheet";
+import adder from "./logic/adder.v?raw";
 import source from "./logic/and.v?raw";
 import fixture from "./logic/and.vcd?raw";
 
@@ -47,7 +48,25 @@ function Logic({
   return (
     <>
       <LabPack pack="logic" />
-      <h3>Two-input Verilog · gate2</h3>
+      <h3>Combinational Verilog</h3>
+      <button
+        onClick={() => {
+          write(source);
+          reset();
+          error("");
+        }}
+      >
+        Two-input gate
+      </button>
+      <button
+        onClick={() => {
+          write(adder);
+          reset();
+          error("");
+        }}
+      >
+        Full adder · sum and carry
+      </button>
       <textarea
         aria-label="Verilog"
         rows={4}
@@ -63,7 +82,7 @@ function Logic({
           <button onClick={() => map()}>Map to SN74LVC1G08DBVR</button>
         </>
       ) : (
-        <p>Keep the module ports and edit the expression after assign y =</p>
+        <p>Keep the module ports and edit the Boolean assignments.</p>
       )}
       <button
         onClick={async () => {
@@ -72,7 +91,14 @@ function Logic({
             const data = await r.json();
             if (!r.ok || !data.vcd) throw Error(data.error || "No waveform");
             set(waveforms(data.vcd));
-            title("Icarus + Yosys · 00, 01, 10, 11 → " + data.vector);
+            title(
+              "Icarus + Yosys · " +
+                data.inputs +
+                " → " +
+                data.outputs +
+                " · " +
+                data.vector,
+            );
             error("");
           } catch (e) {
             error(String(e));
@@ -85,8 +111,8 @@ function Logic({
         Synthesize and map with Yosys
       </button>
       <p>
-        Boolean expressions over a and b. Supported results include AND, NAND,
-        OR, NOR and XOR. Run simulation to replace the example trace.
+        gate2 maps AND, NAND, OR, NOR and XOR. logic3 maps up to eight AND, OR,
+        XOR or inverter cells. Run simulation to replace the example trace.
       </p>
       <h3>Trace · {name}</h3>
       <label>
@@ -145,6 +171,8 @@ function Logic({
 }
 type Proposal = {
   vector?: string;
+  inputs?: string;
+  outputs?: string;
   cells?: string[];
   sheet: Drawing;
   note: string;
@@ -242,10 +270,18 @@ export function Designer({
             <article>
               <h3>Yosys · {d.cells?.join(" → ")}</h3>
               <pre>
+                {d.inputs + " → " + d.outputs + "\n"}
                 {Array.from(
-                  d.vector,
-                  (bit, i) => i.toString(2).padStart(2, "0") + " → " + bit,
-                ).join("    ")}
+                  { length: 2 ** (d.inputs?.length || 2) },
+                  (_, i) => {
+                    const width = d.outputs?.length || 1;
+                    return (
+                      i.toString(2).padStart(d.inputs?.length || 2, "0") +
+                      " → " +
+                      d.vector!.slice(i * width, (i + 1) * width)
+                    );
+                  },
+                ).join("\n")}
               </pre>
             </article>
           )}

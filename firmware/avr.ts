@@ -86,7 +86,41 @@ export function machine(src: string) {
     if (now !== led) edges++;
     led = now;
   });
-  return (ticks: number, button: boolean, volts: number) => {
+  let distance = 0,
+    trigger = -1,
+    echoUs = 0,
+    lastTrigger = -1600000;
+  let bridge = 0,
+    last = 0,
+    drive = 0;
+  function integrate() {
+    drive += bridge * (cpu.cycles - last);
+    last = cpu.cycles;
+  }
+  d.addListener((value, old) => {
+    if ((value ^ old) & 8) {
+      if (value & 8) trigger = cpu.cycles;
+      else if (
+        trigger >= 0 &&
+        cpu.cycles - trigger >= 160 &&
+        cpu.cycles - lastTrigger >= 960000
+      ) {
+        lastTrigger = cpu.cycles;
+        echoUs =
+          distance >= 2 && distance <= 400 ? Math.round(distance * 58) : 0;
+        if (echoUs) {
+          cpu.addClockEvent(() => d.setPin(4, true), 3200);
+          cpu.addClockEvent(() => d.setPin(4, false), 3200 + echoUs * 16);
+        }
+      }
+    }
+    integrate();
+    bridge = value & 32 ? Number(!!(value & 64)) - Number(!!(value & 128)) : 0;
+  });
+  return (ticks: number, button: boolean, volts: number, cm = 0) => {
+    distance = cm;
+    drive = 0;
+    const start = cpu.cycles;
     d.setPin(2, button);
     adc.channelValues[0] = volts;
     const until = cpu.cycles + ticks;
@@ -94,7 +128,10 @@ export function machine(src: string) {
       avrInstruction(cpu);
       cpu.tick();
     }
+    integrate();
     return {
+      motor: Math.round((100 * drive) / (cpu.cycles - start)),
+      echoUs: cpu.cycles - lastTrigger < 1600000 ? echoUs : 0,
       servoUs: cpu.cycles - rising > 480000 ? 0 : servoUs,
       serial,
       led,
