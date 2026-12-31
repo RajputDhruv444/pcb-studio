@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { Xtensa } from "./Xtensa";
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "./bridge";
 import { parseHex } from "./firmware/avr";
@@ -82,6 +83,8 @@ export function Firmware() {
   return (
     <div className="bench labspace">
       <h2>Firmware Lab</h2>
+      <Xtensa />
+      <h3>ATmega328P · interactive bench</h3>
       <p>AVR8js · ATmega328P · 16 MHz virtual time · Uno pin labels</p>
       <fieldset disabled={compiling} className="strip">
         <select

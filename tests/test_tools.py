@@ -51,3 +51,11 @@ def test_compile(example):
 def test_reject():
     for source in ["#include <stdio.h>", 'int main(){asm("nop");}', "int main( {"]:
         assert "error" in call("compileAVR", source=source, example=1)
+
+
+@pytest.mark.parametrize("cpu", ["esp32", "esp32s3"])
+def test_xtensa(cpu):
+    for step in (0, 7, 9):
+        d = call("xtensa", cpu=cpu, step=step)
+        assert d.get("serial") == f">{step}:{20 * step:03d}", d
+    assert "error" in call("xtensa", cpu=cpu, step=10)

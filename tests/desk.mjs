@@ -34,6 +34,12 @@ try {
   await page.getByText("D13 · HIGH").waitFor();
   await click("Pause");
   await page.screenshot({ path: "docs/firmware.png" });
+  await click("Compile and send");
+  await page.getByText("esp32 >7:140").waitFor();
+  await page.getByLabel("Xtensa target").selectOption("esp32s3");
+  await click("Compile and send");
+  await page.getByText("esp32s3 >7:140").waitFor();
+  await page.screenshot({ path: "docs/xtensa.png" });
   await click("Robotics");
   await click("Arduino_UNO_R3");
   await page.getByText(/28 · D13/).waitFor();

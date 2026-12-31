@@ -80,6 +80,10 @@ file = Path("board.kicad_pcb")
 
 
 def main(q):
+    if q.get("action") == "xtensa":
+        from xtensa_lab import lesson
+
+        return lesson(q)
     if q.get("action") in ("carrier32", "carrierS3"):
         from carriers import carrier
 
