@@ -98,7 +98,7 @@ def main(q, *, children=None):
         from xtensa_lab import lesson
 
         return lesson(q)
-    if q.get("action") in ("carrier32", "carrierS3"):
+    if q.get("action") in ("carrier32", "carrierS3", "audioS3"):
         from carriers import carrier
 
         return carrier(q["action"], run, cli, main)
@@ -113,6 +113,12 @@ def main(q, *, children=None):
     if q.get("action") == "propose":
         from designer import propose
 
+        if "model" in q:
+            from local_designer import translate
+            description = translate(q["description"], q["model"])
+            result = propose(dict(description=description), run)
+            result["interpretation"] = description
+            return result
         return propose(q, run)
     if q.get("action") in ("esp32", "esp32s3"):
         from sheet import module_draft
@@ -162,10 +168,10 @@ def main(q, *, children=None):
         from sync_board import synchronize
 
         return synchronize(b, q, run, cli)
-    if action == "assembly":
+    if action in ("assembly", "assemblyView"):
         from assembly_export import export
 
-        return export(b, cli)
+        return export(b, cli, interactive=action=="assemblyView")
     if action == "mill":
         from milling import plan
 

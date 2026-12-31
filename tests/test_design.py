@@ -188,3 +188,72 @@ def test_matched_pair():
             "error"
             in client.post("/api", json={"action": "pair", **params, **patch}).json()
         )
+
+
+@pytest.mark.parametrize("design", ["Uno ultrasonic alarm", "Uno motor driver"])
+def test_robot_kit(design):
+    d = post("propose", description=design)
+    assert not [v for v in d["issues"] if v["severity"] == "error"]
+    b = post("generate", sheet=d["sheet"], auto=True, count=2)
+    assert not b["report"]["unconnected_items"] and not b["report"]["schematic_parity"]
+    assert not [v for v in b["report"]["violations"] if v["severity"] == "error"]
+    pins = {f["ref"]: {a["num"]: a["net"] for a in f["pads"]} for f in b["parts"]}
+    if design.endswith("alarm"):
+        assert pins["J3"] == {"1": "VCC", "2": "TRIG", "3": "ECHO", "4": "GND"}
+    else:
+        assert [pins["U1"][str(i)] for i in [1, 2, 7, 8, 16]] == [
+            "ENA",
+            "IN1",
+            "IN2",
+            "VCC",
+            "VCC",
+        ]
+
+
+@pytest.mark.parametrize(
+    "kind,card",
+    [
+        ("pnp", ".model example PNP(IS=1e-14\n+ BF=100)"),
+        ("pmos", ".model example PMOS(level=1 vto=-1.5 kp=1m)"),
+        ("diode", "* sample\n.model diode D(IS=2n N=1.8)"),
+    ],
+)
+def test_imported_card(kind, card):
+    board = (root / "examples/indicator.kicad_pcb").read_text()
+    result = post("simulate", board=board, fixture=kind, model=card, mode="dc", volts=5)
+    rows = result["rows"]
+    assert ".model device" in result["deck"] and len(rows) == 101
+    if kind == "diode":
+        assert 0.5 < rows[-1][1] < 0.9
+    else:
+        assert rows[0][1] > 4.6 and rows[-1][1] < 0.1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        ".model x D(IS=1n)\n.end",
+        ".include other.lib",
+        ".model d D(IS=2n IS=3n)",
+        ".model d D(IS=nan)",
+    ],
+)
+def test_card_rejection(text):
+    from simulation import model_card
+
+    with pytest.raises(ValueError):
+        model_card(text, "D")
+
+
+def test_interactive_assembly():
+    import base64, struct, json
+
+    board = (root / "examples/indicator.kicad_pcb").read_text()
+    d = post("assemblyView", board=board)
+    data = base64.b64decode(d["model"])
+    length = struct.unpack_from("<I", data, 12)[0]
+    scene = json.loads(data[20 : 20 + length])
+    assert d["components"] == 3 and {"R1", "D1", "J1"} <= {
+        n.get("name") for n in scene["nodes"]
+    }
+    assert scene["meshes"] and not any("uri" in b for b in scene["buffers"])

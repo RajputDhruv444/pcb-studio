@@ -51,3 +51,28 @@ def test_update(fixture):
 def test_foreign(fixture):
     s, b = fixture
     assert "error" in call("sync", board=b["board"], sheet={**s, "id": "foreign"})
+
+
+def test_topology_preview(fixture):
+    s, b = fixture
+    changed = deepcopy(s)
+    led = next(p for p in changed["parts"] if p["ref"] == "D1")
+    led["nets"]["1"], led["nets"]["2"] = led["nets"]["2"], led["nets"]["1"]
+    params = dict(board=b["board"], sheet=changed)
+    assert "error" in call("sync", **params)
+    result = call("sync", reviewTopology=True, **params)
+    assert "error" not in result, result.get("error")
+    assert result["report"]["unconnected_items"]
+    assert not result["report"]["schematic_parity"]
+    after = call("inspect", board=result["board"])
+    assert [(f["ref"], f["at"], f["angle"]) for f in b["parts"]] == [
+        (f["ref"], f["at"], f["angle"]) for f in after["parts"]
+    ]
+    retained = [t for t in b["tracks"] if t["net"] == "VCC"]
+    assert retained and sorted(after["tracks"], key=json.dumps) == sorted(
+        retained, key=json.dumps
+    )
+    routed = call("route", board=result["board"], count=2)
+    assert not routed["report"]["unconnected_items"]
+    verified = call("sync", sheet=changed, board=routed["board"])
+    assert verified["changes"] == [] and not verified["report"]["schematic_parity"]

@@ -2,13 +2,15 @@
 
 import base64
 import hashlib
+import json
+import struct
 import os
 import re
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
-def export(board, cli):
+def export(board, cli, *, interactive=False):
     folder = Path(__file__).resolve().parent / "models"
     if os.name == "nt":
         folder = Path(os.environ["KICAD9_DATA"]) / "3dmodels"
@@ -30,6 +32,34 @@ def export(board, cli):
     if not expected:
         raise ValueError("Assembly requires components")
     os.environ["KICAD9_3DMODEL_DIR"] = str(folder)
+    if interactive:
+        cli(
+            "export",
+            "glb",
+            "--include-tracks",
+            "--include-pads",
+            "--include-zones",
+            "--include-silkscreen",
+            "--include-soldermask",
+            "-o",
+            "assembly.glb",
+        )
+        model = Path("assembly.glb")
+        if not 20 < model.stat().st_size <= 32000000:
+            raise ValueError("Assembly exceeds 32 MB interactive limit")
+        data = model.read_bytes()
+        magic, version, size, length, kind = struct.unpack_from("<4sIII4s", data)
+        if (magic, version, size, kind) != (b"glTF", 2, len(data), b"JSON"):
+            raise ValueError("Invalid GLB header")
+        doc = json.loads(data[20 : 20 + length])
+        if any(
+            "uri" in item for key in ("buffers", "images") for item in doc.get(key, [])
+        ):
+            raise ValueError("External resources are unsupported")
+        missing = set(expected) - {n.get("name") for n in doc["nodes"]}
+        if missing:
+            raise ValueError("Missing GLB components: " + ", ".join(sorted(missing)))
+        return dict(model=base64.b64encode(data).decode(), components=len(expected))
     cli("export", "step", "-o", "assembly.step")
     data = Path("assembly.step").read_bytes()
     refs = set(re.findall(rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\('[^']*','(.*?)',", data))

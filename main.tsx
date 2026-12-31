@@ -552,7 +552,7 @@ function App() {
         ) : tab === "Circuit" && b ? (
           <Diagram b={b} wire={(pair, net) => edit("wire", { pair, net })} />
         ) : tab === "3D" && b ? (
-          <Preview b={b} />
+          <Preview b={b} key={b.board} />
         ) : (
           <svg
             onClick={(e) => {
@@ -761,7 +761,7 @@ function App() {
               ↓ KiCad assembly STEP + PNG
             </button>
             <p>
-              18 local models · includes S3, SOT-23-5, headers and passives.
+              19 local models · includes S3, SOT-23-5, headers and passives.
               Verify fit before fabrication.
             </p>
           </>
@@ -1175,6 +1175,41 @@ function Calc() {
 }
 function Preview({ b }: { b: Board }) {
   const el = React.useRef<HTMLDivElement>(null);
+  const [asset, show] = state<ArrayBuffer>(),
+    [loading, start] = state(false),
+    [message, report] = state("");
+  const job = React.useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
+  async function assemble() {
+    if (asset) {
+      show(undefined);
+      report("");
+      return;
+    }
+    if (job.current) {
+      job.current.abort();
+      return;
+    }
+    const c = (job.current = new AbortController());
+    start(true);
+    report("");
+    try {
+      const response = await request(
+        { action: "assemblyView", board: b.board },
+        c.signal,
+      );
+      const data = await response.json();
+      if (!response.ok || !data.model)
+        throw Error(data.error || "KiCad assembly unavailable");
+      show(Uint8Array.from(atob(data.model), (ch) => ch.charCodeAt(0)).buffer);
+      report("KiCad GLB · " + data.components + " component models");
+    } catch (e) {
+      report(c.signal.aborted ? "Cancelled" : String(e));
+    } finally {
+      job.current = null;
+      start(false);
+    }
+  }
   const [bottom, turn] = state(false),
     [failed, fail] = state(false);
   useEffect(() => {
@@ -1185,7 +1220,14 @@ function Preview({ b }: { b: Board }) {
       import("three"),
       import("three/examples/jsm/controls/OrbitControls.js"),
     ])
-      .then(([T, { OrbitControls }]) => {
+      .then(async ([T, { OrbitControls }]) => {
+        const group = asset
+          ? (
+              await new (
+                await import("three/examples/jsm/loaders/GLTFLoader.js")
+              ).GLTFLoader().parseAsync(asset, "")
+            ).scene
+          : null;
         if (gone) return;
         const scene = new T.Scene(),
           camera = new T.PerspectiveCamera(40, 1, 0.1, 5000),
@@ -1212,40 +1254,54 @@ function Preview({ b }: { b: Board }) {
           scene.add(mesh);
           return mesh;
         }
-        box(x + w / 2, y + h / 2, 0, w, h, th, "#186153");
-        for (const p of b.parts) {
-          for (const a of p.pads)
-            for (const side of [1, -1])
-              if (
-                a.layer === "both" ||
-                a.layer === (side === 1 ? "F.Cu" : "B.Cu")
-              )
-                box(
-                  ...a.at,
-                  (side * th) / 2,
-                  ...a.size,
-                  0.1,
-                  "#ffd577",
-                ).rotation.z = (a.angle * Math.PI) / 180;
-          box(...p.at, th / 2 + 1.7, 2, 2, 3, "#495465");
-        }
-        for (const { a, z, layer, width } of b.tracks) {
-          if (!["F.Cu", "B.Cu"].includes(layer)) continue;
-          box(
-            (a[0] + z[0]) / 2,
-            (a[1] + z[1]) / 2,
-            ((layer === "F.Cu" ? 1 : -1) * th) / 2,
-            Math.hypot(z[0] - a[0], z[1] - a[1]),
-            width,
-            0.05,
-            "#ef9b53",
-          ).rotation.z = Math.atan2(a[1] - z[1], z[0] - a[0]);
+        if (group) {
+          group.scale.setScalar(1000);
+          group.rotation.x = Math.PI / 2;
+          const bounds = new T.Box3().setFromObject(group);
+          group.position.sub(bounds.getCenter(new T.Vector3()));
+          scene.add(group);
+        } else {
+          box(x + w / 2, y + h / 2, 0, w, h, th, "#186153");
+          for (const p of b.parts) {
+            for (const a of p.pads)
+              for (const side of [1, -1])
+                if (
+                  a.layer === "both" ||
+                  a.layer === (side === 1 ? "F.Cu" : "B.Cu")
+                )
+                  box(
+                    ...a.at,
+                    (side * th) / 2,
+                    ...a.size,
+                    0.1,
+                    "#ffd577",
+                  ).rotation.z = (a.angle * Math.PI) / 180;
+            box(...p.at, th / 2 + 1.7, 2, 2, 3, "#495465");
+          }
+          for (const { a, z, layer, width } of b.tracks) {
+            if (!["F.Cu", "B.Cu"].includes(layer)) continue;
+            box(
+              (a[0] + z[0]) / 2,
+              (a[1] + z[1]) / 2,
+              ((layer === "F.Cu" ? 1 : -1) * th) / 2,
+              Math.hypot(z[0] - a[0], z[1] - a[1]),
+              width,
+              0.05,
+              "#ef9b53",
+            ).rotation.z = Math.atan2(a[1] - z[1], z[0] - a[0]);
+          }
         }
         scene.add(new T.AmbientLight(0xffffff, 1.8));
         const light = new T.DirectionalLight(0xffffff, 2);
         light.position.set(5, 12, 20);
         scene.add(light);
         camera.position.set(0, 0, Math.max(w, h) * 2 * (bottom ? -1 : 1));
+        if (group)
+          camera.position.set(
+            w * 0.35,
+            -h * 1.12,
+            Math.max(w, h) * 1.55 * (bottom ? -1 : 1),
+          );
         controls.update();
         function render() {
           renderer.render(scene, camera);
@@ -1264,7 +1320,10 @@ function Preview({ b }: { b: Board }) {
           scene.traverse((m) => {
             if (m instanceof T.Mesh) {
               m.geometry.dispose();
-              m.material.dispose();
+              for (const mat of Array.isArray(m.material)
+                ? m.material
+                : [m.material])
+                mat.dispose();
             }
           });
           renderer.dispose();
@@ -1276,22 +1335,47 @@ function Preview({ b }: { b: Board }) {
       gone = true;
       cleanup();
     };
-  }, [b, bottom]);
+  }, [b, bottom, asset]);
   return (
     <div style={{ position: "relative", minHeight: 0 }}>
       <div
         ref={el}
         style={{ position: "absolute", inset: 0, overflow: "hidden" }}
       />
-      <button
-        style={{ position: "absolute", left: 12, top: 12 }}
-        onClick={() => turn(!bottom)}
+      <div
+        className="strip"
+        style={{ position: "absolute", left: 12, top: 12, right: 12 }}
       >
-        {failed
-          ? "WebGL unavailable"
-          : (bottom ? "Top" : "Bottom") +
-            " view · approximate bodies and outline"}
-      </button>
+        <button className="primary" onClick={assemble}>
+          {loading
+            ? "Cancel assembly"
+            : asset
+              ? "Simplified view"
+              : "Load KiCad models"}
+        </button>
+        <button onClick={() => turn(!bottom)}>
+          {failed
+            ? "WebGL unavailable"
+            : (bottom ? "Top" : "Bottom") +
+              (asset ? " view" : " view · approximate bodies and outline")}
+        </button>
+        <strong role="status">{message}</strong>
+        {asset && (
+          <button
+            onClick={() => {
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(
+                new Blob([asset], { type: "model/gltf-binary" }),
+              );
+              link.download = "assembly.glb";
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+            }}
+          >
+            Export GLB
+          </button>
+        )}
+      </div>
     </div>
   );
 }

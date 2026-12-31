@@ -59,9 +59,16 @@ try {
   const carrier = page.waitForEvent("download");
   await click("Download ESP32-S3 review project");
   assert.equal((await carrier).suggestedFilename(), "carrierS3-review.zip");
+  const audio = page.waitForEvent("download");
+  await click("Download S3 audio review project");
+  assert.equal((await audio).suggestedFilename(), "audioS3-review.zip");
   await click("Return to Basic");
   await click("Sheet");
-  await page.getByText("R1 · 470R", { exact: true }).filter({ visible: true }).first().click();
+  await page
+    .getByText("R1 · 470R", { exact: true })
+    .filter({ visible: true })
+    .first()
+    .click();
   page.once("dialog", (d) => d.accept("510R"));
   await click("Edit value · 470R");
   await click("Review PCB update");

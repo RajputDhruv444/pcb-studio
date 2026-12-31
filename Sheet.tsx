@@ -325,7 +325,7 @@ export function Sheet({
     };
     issues: { description: string; severity: string }[];
   } | null>(null);
-  async function compare(files?: File[]) {
+  async function compare(files?: File[], reviewTopology = false) {
     preview(null);
     let candidate = board,
       source: string | undefined;
@@ -339,7 +339,13 @@ export function Sheet({
       source = await sch.text();
       candidate = await pcb.text();
     }
-    const d = await api({ action: "sync", board: candidate, source, sheet: s });
+    const d = await api({
+      action: "sync",
+      board: candidate,
+      source,
+      sheet: s,
+      reviewTopology,
+    });
     preview({ ...d, original: s, before: board });
   }
   async function read(file: File) {
@@ -718,6 +724,18 @@ export function Sheet({
             >
               Review PCB update
             </button>
+            <button
+              disabled={busy || !board || !s.parts.length}
+              onClick={() => job(() => compare(undefined, true))}
+            >
+              Preview pin changes and affected copper
+            </button>
+            <p>
+              Pin changes keep placement and unrelated routes. Applying clears
+              tracks and vias on changed nets. Reroute and check all open
+              connections. Boards with zones or affected locked tracks require
+              native editing.
+            </p>
             <label>
               Compare native pair
               <input

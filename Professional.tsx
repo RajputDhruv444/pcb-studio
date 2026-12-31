@@ -186,8 +186,8 @@ export function Professional({
                 Routed two-layer projects with reset, boot, GPIO4, UART and
                 ground plane. External regulated 3.3 V only.
               </p>
-              {["ESP32", "ESP32-S3"].map((name, i) => {
-                const op = i ? "carrierS3" : "carrier32";
+              {["ESP32", "ESP32-S3", "S3 audio"].map((name, i) => {
+                const op = i === 2 ? "audioS3" : i ? "carrierS3" : "carrier32";
                 return (
                   <div className="moduleRow" key={op}>
                     <b>{name}</b>
@@ -208,8 +208,11 @@ export function Professional({
                 );
               })}
               <p>
-                Review DRAFT.txt, antenna overhang, footprint differences and
-                0.20 mm drill capability. No USB, RF or hardware qualification.
+                S3 audio is a bench interface for external INMP441 and MAX98357A
+                breakout boards. No DSP or medical qualification. Use a dummy
+                load only. Review DRAFT.txt, antenna overhang, footprint
+                differences and 0.20 mm drill capability. No USB, RF or hardware
+                qualification.
               </p>
             </fieldset>
             <details>

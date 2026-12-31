@@ -67,7 +67,12 @@ def test_position_sequence(cpu):
         return call("xtensa", cpu=cpu, step=0, sequence=digits, limit=limit)
 
     assert run("999010", 37)["frames"] == [
-        ">9:037", ">9:074", ">9:111", ">0:074", ">1:037", ">0:000"
+        ">9:037",
+        ">9:074",
+        ">9:111",
+        ">0:074",
+        ">1:037",
+        ">0:000",
     ]
     assert run("90" * 32, 180)["frames"] == [">9:180", ">0:000"] * 32
     for seq, limit in [("", 1), ("١", 1), ("0" * 65, 1), ("1", True), ("1", 181)]:

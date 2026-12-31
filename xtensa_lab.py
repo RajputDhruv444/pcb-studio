@@ -22,8 +22,10 @@ def lesson(q):
         raise ValueError("Expected a supported Xtensa target and step 0–9")
     sequence = q.get("sequence", str(n))
     limit = q.get("limit", 180)
-    if not isinstance(sequence, str) or not 1 <= len(sequence) <= 64 or not all(
-        "0" <= d <= "9" for d in sequence
+    if (
+        not isinstance(sequence, str)
+        or not 1 <= len(sequence) <= 64
+        or not all("0" <= d <= "9" for d in sequence)
     ):
         raise ValueError("Use 1–64 ASCII digits")
     if type(limit) is not int or not 1 <= limit <= 180:
@@ -63,7 +65,8 @@ def lesson(q):
             "uart.elf",
             "uart.c",
         ],
-        env=env, creationflags=flags,
+        env=env,
+        creationflags=flags,
         timeout=15,
         check=True,
         capture_output=True,
@@ -99,7 +102,8 @@ def exchange(listener, emulator, sequence, limit, flags, cpu):
                 "-kernel",
                 "uart.elf",
             ],
-            env=environment(emulator), creationflags=flags,
+            env=environment(emulator),
+            creationflags=flags,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -123,7 +127,7 @@ def exchange(listener, emulator, sequence, limit, flags, cpu):
                 if not sent:
                     if b">" not in output:
                         continue
-                    output = output[output.index(b">"):]
+                    output = output[output.index(b">") :]
                 if not output.endswith(b">"):
                     continue
                 if sent:
@@ -135,8 +139,12 @@ def exchange(listener, emulator, sequence, limit, flags, cpu):
                     frames.append(frame)
                     if len(frames) == len(sequence):
                         return dict(
-                            cpu=cpu, serial=frame, frames=frames,
-                            elf=hashlib.sha256(Path("uart.elf").read_bytes()).hexdigest(),
+                            cpu=cpu,
+                            serial=frame,
+                            frames=frames,
+                            elf=hashlib.sha256(
+                                Path("uart.elf").read_bytes()
+                            ).hexdigest(),
                         )
                 digit = sequence[len(frames)]
                 output = b">"

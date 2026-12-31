@@ -229,9 +229,12 @@ export function Robotics({ go }: { go: (t: string) => void }) {
         ))}
       </div>
       <p>
-        Virtual experiments use ATmega328P only. D2 button, A0 analog input and
-        D13 LED follow Uno naming. No mechanical or sensor physics.
+        Use AI Designer to open the editable Uno ultrasonic alarm or motor
+        driver. In Firmware Lab, select the matching lesson. D3/D4 simulate
+        trigger and echo. D5–D7 drive the virtual H-bridge, with A0 for speed
+        and D2 for reverse. ESP32 tests cover UART only.
       </p>
+      <button onClick={() => go("AI Designer")}>Open circuit templates</button>
       <button onClick={() => go("Firmware Lab")}>Open Firmware Lab</button>
       {err && <b>{err}</b>}
       {part && (

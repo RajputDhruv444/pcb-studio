@@ -170,6 +170,7 @@ function Logic({
   );
 }
 type Proposal = {
+  interpretation?: string;
   vector?: string;
   inputs?: string;
   outputs?: string;
@@ -185,11 +186,12 @@ export function Designer({
   logic: boolean;
   open: () => void;
 }) {
+  const [model, configure] = useState("");
   const [text, edit] = useState("5V LED at 5mA"),
     [d, set] = useState<Proposal>(),
     [err, error] = useState(""),
     [busy, wait] = useState(false);
-  async function check(description: string, hdl?: string) {
+  async function check(description: string, hdl?: string, local = false) {
     wait(true);
     error("");
     set(undefined);
@@ -197,7 +199,7 @@ export function Designer({
       const data = await (
         await request(
           hdl === undefined
-            ? { action: "propose", description }
+            ? { action: "propose", description, ...(local ? { model } : {}) }
             : { action: "synthesize", hdl },
         )
       ).json();
@@ -224,8 +226,8 @@ export function Designer({
         ) : (
           <>
             <p>
-              Offline rules · no LLM or external provider. LED supplies 3.3, 5,
-              9 or 12 V and 1–10 mA. Select a pattern to start.
+              Offline by default. LED supplies 3.3, 5, 9 or 12 V and 1–10 mA.
+              Select a pattern to start.
             </p>
             <div className="strip">
               {[
@@ -235,6 +237,8 @@ export function Designer({
                 "12V to 3.3V divider into 100k",
                 "5V low-pass at 1kHz",
                 "5V high-pass at 500Hz",
+                "Uno ultrasonic alarm",
+                "Uno motor driver",
               ].map((s) => (
                 <button
                   key={s}
@@ -258,6 +262,30 @@ export function Designer({
             <button className="primary" onClick={() => check(text)}>
               Propose and check ERC
             </button>
+            <details>
+              <summary>Optional local Ollama assistant</summary>
+              <p>
+                Requires a running local Ollama model. Sends only the
+                description above to 127.0.0.1:11434. Use a local-only server
+                with cloud features disabled. Verify the interpreted circuit and
+                ratings before applying.
+              </p>
+              <input
+                aria-label="Installed local model"
+                placeholder="Model name and tag"
+                value={model}
+                onChange={(e) => {
+                  configure(e.target.value);
+                  set(undefined);
+                }}
+              />
+              <button
+                disabled={!model}
+                onClick={() => check(text, undefined, true)}
+              >
+                Interpret locally and check ERC
+              </button>
+            </details>
           </>
         )}
       </fieldset>
@@ -265,6 +293,11 @@ export function Designer({
       {err && <b>{err}</b>}
       {d && (
         <>
+          {d.interpretation && (
+            <p>
+              Interpreted request · <strong>{d.interpretation}</strong>
+            </p>
+          )}
           <h3>KiCad netlist matched · {d.issues.length} ERC findings</h3>
           {d.vector && (
             <article>

@@ -70,7 +70,7 @@ def synchronize(board, q, run, cli):
         raise ValueError(
             "Component set changed. Use the native editor for additions or removal."
         )
-    mapping = {}
+    old_pins, new_pins, pads = {}, {}, []
     for item, _, info, _, _ in checked:
         ref = item["ref"]
         f = parts.get(ref)
@@ -90,23 +90,52 @@ def synchronize(board, q, run, cli):
                 continue
             old = pad.GetNetname()
             new = target.get((ref, num))
-            if not old or not new or mapping.setdefault(old, new) != new:
-                raise ValueError(
-                    "Splitting a net or changing pins requires native review"
-                )
-    if len(set(mapping.values())) != len(mapping):
-        raise ValueError("Merging nets requires native review")
-    renames = {k: v for k, v in mapping.items() if k != v}
-    if renames:
+            if not old or not new:
+                raise ValueError("Every numbered pad needs a linked net")
+            pin = (ref, num)
+            old_pins.setdefault(old, set()).add(pin)
+            new_pins.setdefault(new, set()).add(pin)
+            pads.append((pad, pin, old, new))
+
+    # Match complete pin groups, including net swaps. Only groups whose
+    # membership changed need their copper removed from the candidate.
+    groups = {frozenset(pins): name for name, pins in new_pins.items()}
+    mapping = {name: groups.get(frozenset(pins)) for name, pins in old_pins.items()}
+    affected = {name for name, dest in mapping.items() if dest is None}
+    renames = {name: dest for name, dest in mapping.items() if dest and name != dest}
+    if affected or renames:
+        if native is not None:
+            raise ValueError("Apply F8 in the native project and save both editors")
         if board.GetAreaCount() or any(
-            board.FindNet(v) and v not in mapping for v in renames.values()
+            board.FindNet(v) and v not in old_pins for v in new_pins
         ):
             raise ValueError("Review zones and existing nets in the native editor")
+        if affected and q.get("reviewTopology") is not True:
+            raise ValueError(
+                "Review pin changes separately before clearing affected routing"
+            )
         changes.extend(f"Net {k} → {v}" for k, v in renames.items())
-        for obj in [*board.GetPads(), *board.GetTracks()]:
-            name = obj.GetNetname()
-            if name in renames:
-                obj.SetNet(net(board, renames[name]))
+        removed = dict.fromkeys(sorted(affected), 0)
+        for track in list(board.GetTracks()):
+            name = track.GetNetname()
+            if name in affected:
+                if track.IsLocked():
+                    raise ValueError(
+                        f"Locked copper on {name}. Review in the native editor."
+                    )
+                board.Remove(track)
+                removed[name] += 1
+            elif name in renames:
+                track.SetNet(net(board, renames[name]))
+        for pad, (ref, number), old, new in pads:
+            if old != new:
+                if old in affected:
+                    changes.append(f"{ref}.{number}: {old} → {new}")
+                pad.SetNet(net(board, new))
+        changes.extend(
+            f"Clear {count} traces/vias on {name}. Reroute after applying."
+            for name, count in removed.items()
+        )
     if native is None and changes:
         if not p.SaveBoard("board.kicad_pcb", board):
             raise ValueError("Unable to save the updated layout")

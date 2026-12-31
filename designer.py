@@ -39,10 +39,125 @@ def propose(q, run, *, graph=None):
     custom = propose_passive(text, part, supply)
     if graph is not None:
         from logic_tools import physical_logic
+
         supply("VCC", "3.3V")
         parts[0]["externalSupply"] = True
         parts[0].update(x=120, y=100)
         note = physical_logic(graph, part)
+    elif text in ("uno ultrasonic alarm", "uno motor driver"):
+        supply("VCC", "5V")
+        parts[0]["externalSupply"] = True
+        connector = "Connector_Generic:Conn_01x"
+        if text.endswith("alarm"):
+            part(
+                "J2",
+                connector + "04",
+                "Header4",
+                "UNO",
+                350,
+                230,
+                "TRIG",
+                "ECHO",
+                "ALARM",
+                "GND",
+            )
+            part(
+                "J3",
+                connector + "04",
+                "Header4",
+                "HC-SR04",
+                820,
+                230,
+                "VCC",
+                "TRIG",
+                "ECHO",
+                "GND",
+            )
+            part("R1", "Device:R", "Resistor", "1k", 450, 490, "ALARM", "RED")
+            part("D1", "Device:LED", "LED", "Red", 750, 490, "GND", "RED")
+            part("C1", "Device:C", "Capacitor", "100nF", 150, 490, "VCC", "GND")
+            note = (
+                "Uno 5 V logic only. J1 regulated 5 V. J2 D3, D4, D13, GND. "
+                "J3 HC-SR04 VCC, TRIG, ECHO, GND. Do not feed 5 V ECHO to 3.3 V GPIO. "
+                "Firmware Lab example 5 signals below 30 cm. No safety or security certification."
+            )
+        else:
+            part(
+                "U1",
+                "Driver_Motor:L293",
+                "Package_DIP:DIP-16_W7.62mm",
+                "L293D",
+                530,
+                330,
+                "ENA",
+                "IN1",
+                "MA1",
+                "GND",
+                "GND",
+                "MA2",
+                "IN2",
+                "VCC",
+                "ENB",
+                "IN3",
+                "MB1",
+                "GND",
+                "GND",
+                "MB2",
+                "IN4",
+                "VCC",
+            )
+            for i, (en, a, b) in enumerate(
+                [("ENA", "IN1", "IN2"), ("ENB", "IN3", "IN4")]
+            ):
+                part(
+                    f"J{i + 2}",
+                    connector + "04",
+                    "Header4",
+                    "Control",
+                    165,
+                    420 + 200 * i,
+                    en,
+                    a,
+                    b,
+                    "GND",
+                )
+                part(
+                    f"J{i + 4}",
+                    connector + "02",
+                    "Header",
+                    "Motor",
+                    880,
+                    220 + 200 * i,
+                    f"M{'AB'[i]}1",
+                    f"M{'AB'[i]}2",
+                )
+                part(
+                    f"R{i + 1}",
+                    "Device:R",
+                    "Resistor",
+                    "10k",
+                    345,
+                    430 + 190 * i,
+                    en,
+                    "GND",
+                )
+                part(
+                    f"C{i + 1}",
+                    "Device:C",
+                    "Capacitor",
+                    "100nF",
+                    570 + 190 * i,
+                    620,
+                    "VCC",
+                    "GND",
+                )
+            note = (
+                "External regulated 5 V to J1 for both L293D rails. J2 D5, D6, D7, GND. "
+                "J4 motor A. Firmware Lab example 6 uses A0 speed and D2 reverse. "
+                "J3 second enable, IN3, IN4, GND controls J5 separately. Drive all inputs. "
+                "Verify stall current, voltage drop, heat, bulk bypass and trace widths before use. "
+                "Do not power motors from Uno USB."
+            )
     elif custom:
         note = custom
     elif match:
@@ -118,7 +233,13 @@ def propose(q, run, *, graph=None):
         raise ValueError(
             "Use a listed pattern. No other circuit or constraints inferred."
         )
-    sheet = dict(version=1, id=str(uuid4()), parts=parts, w=85 if graph else 60, h=60 if graph else 45)
+    sheet = dict(
+        version=1,
+        id=str(uuid4()),
+        parts=parts,
+        w=85 if graph or text.startswith("uno") else 60,
+        h=60 if graph or text.startswith("uno") else 45,
+    )
     _, checked, _, issues = compile_sheet(sheet, run)
     for part, _, description, _, _ in checked:
         part["pins"] = description["pins"]

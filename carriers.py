@@ -8,7 +8,8 @@ from design import p, blank, pt, library
 
 
 def carrier(action, run, cli, process):
-    s3 = action == "carrierS3"
+    audio = action == "audioS3"
+    s3 = audio or action == "carrierS3"
     name = "ESP32-S3-WROOM-1" if s3 else "ESP32-WROOM-32E"
     parts = []
     positions = {}
@@ -39,6 +40,45 @@ def carrier(action, run, cli, process):
         (4 if s3 else 26, "GPIO4"),
     ]:
         pins[n - 1] = v
+    if audio:
+        pins[4:8] = ["BCLK", "WS", "MIC_SD", "AMP_DIN"]
+        add(
+            "J3",
+            "Connector_Generic:Conn_01x06",
+            library["Header6"].replace("/", ":"),
+            "INMP441 cable",
+            ["VCC", "GND", "BCLK", "WS", "MIC_SD", "GND"],
+            (220, 645),
+            (24, 43),
+        )
+        add(
+            "J4",
+            "Connector_Generic:Conn_01x05",
+            library["Header5"].replace("/", ":"),
+            "MAX98357A cable",
+            ["GND", "BCLK", "WS", "AMP_DIN", "VCC"],
+            (670, 645),
+            (73, 49),
+        )
+        add(
+            "R3",
+            "Device:R",
+            "Resistor_SMD:R_0805_2012Metric",
+            "100k",
+            ["MIC_SD", "GND"],
+            (440, 660),
+            (30, 55),
+        )
+        for i, pos in enumerate([(28, 43), (68, 58)], 4):
+            add(
+                f"C{i}",
+                "Device:C",
+                "Capacitor_SMD:C_0805_2012Metric",
+                "100nF",
+                ["VCC", "GND"],
+                (735 + (i - 4) * 140, 125),
+                pos,
+            )
     add(
         "U1",
         "RF_Module:" + name,
@@ -196,6 +236,24 @@ Silkscreen is trimmed at the antenna edge. Re-check library differences before u
 DRC warnings: {len(report["violations"])}. See report.json. No hardware or RF qualification.""",
         encoding="utf8",
     )
+    if audio:
+        with Path("DRAFT.txt").open("a", encoding="utf8") as guide:
+            guide.write("""
+Smart Hearing Aid starter architecture for bench signal processing only.
+This is an I2S interface carrier, not a wearable or a medical device. Never drive
+an earphone or test on a person. Use a dummy load and scope for initial testing.
+Use external regulated 3.3 V sized for the combined peak loads. The module-only
+500 mA minimum above excludes audio. Verify supply drops and trace ampacity.
+Use short labelled cables, not direct module stacking. Verify breakout pin order.
+J3 INMP441 breakout: 1 VDD, 2 GND, 3 SCK, 4 WS, 5 SD, 6 L/R (left, grounded).
+J4 MAX98357A breakout: 1 GND, 2 BCLK, 3 LRC, 4 DIN, 5 VIN (3.3 V).
+Require local bypass capacitors on each breakout and a defined amplifier mode.
+Use differential speaker outputs on the amplifier only. Neither output is ground.
+ESP32-S3 I2S master GPIO5 BCLK, GPIO6 WS, GPIO7 mic data, GPIO15 playback.
+Start with 48 kHz stereo, 32-bit slots, 3.072 MHz BCLK, mute output at boot.
+Processing chain to implement: left input, DC rejection, gain limiting, stereo
+output. DSP, output protection, acoustic levels and timing are unqualified.
+""")
     return dict(
         ready=True,
         erc=len(issues),
@@ -209,7 +267,7 @@ def archive(target, process, run):
     from zipfile import ZipFile, ZIP_DEFLATED
     import base64
 
-    if target not in ("carrier32", "carrierS3"):
+    if target not in ("carrier32", "carrierS3", "audioS3"):
         raise ValueError("Unknown module")
     result = process({"action": target})
     run(

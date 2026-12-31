@@ -19,6 +19,17 @@ try {
   await click("Route");
   await click("Route board");
   await page.getByText("Open connections 3 → 0", { exact: false }).waitFor();
+  await click("3D");
+  await click("Load KiCad models");
+  await page.getByText("KiCad GLB · 3 component models").waitFor();
+  await page
+    .getByRole("button", { name: "Bottom view", exact: true })
+    .waitFor();
+  await page.locator("canvas").waitFor();
+  const capture = page.waitForEvent("download");
+  await click("Export GLB");
+  assert.equal((await capture).suggestedFilename(), "assembly.glb");
+  await page.screenshot({ path: "docs/assembly-view.png" });
   await click("Inspect");
   await page.locator(".projects button").filter({ hasText: "R1" }).click();
   await page.getByText("R1 · 470R").waitFor();

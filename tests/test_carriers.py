@@ -6,7 +6,11 @@ from app import root
 
 @pytest.mark.parametrize(
     "action,boot,tx,rx,io",
-    [("carrier32", 25, 35, 34, 26), ("carrierS3", 27, 37, 36, 4)],
+    [
+        ("carrier32", 25, 35, 34, 26),
+        ("carrierS3", 27, 37, 36, 4),
+        ("audioS3", 27, 37, 36, 4),
+    ],
 )
 def test_carrier(tmp_path, action, boot, tx, rx, io):
     (tmp_path / "input.json").write_text(json.dumps(dict(action=action)))
@@ -53,6 +57,28 @@ def test_carrier(tmp_path, action, boot, tx, rx, io):
         "SW2": ["BOOT", "GND"],
     }.items():
         assert [pins[ref, n + 1] for n in range(len(labels))] == labels
+    if action == "audioS3":
+        assert [pins["U1", n] for n in range(5, 9)] == [
+            "BCLK",
+            "WS",
+            "MIC_SD",
+            "AMP_DIN",
+        ]
+        assert [pins["J3", n] for n in range(1, 7)] == [
+            "VCC",
+            "GND",
+            "BCLK",
+            "WS",
+            "MIC_SD",
+            "GND",
+        ]
+        assert [pins["J4", n] for n in range(1, 6)] == [
+            "GND",
+            "BCLK",
+            "WS",
+            "AMP_DIN",
+            "VCC",
+        ]
     if action == "carrierS3":
         import base64, io, zipfile
         from fastapi.testclient import TestClient

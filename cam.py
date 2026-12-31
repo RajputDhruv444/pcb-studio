@@ -12,8 +12,11 @@ def drill(board, cli, q):
         or not isinstance(edges[0], p.PCB_SHAPE)
         or edges[0].GetShape() != p.SHAPE_T_RECT
         or board.GetCopperLayerCount() != 2
-        or any(g.GetLayer() == p.Edge_Cuts for f in board.GetFootprints()
-               for g in f.GraphicalItems())
+        or any(
+            g.GetLayer() == p.Edge_Cuts
+            for f in board.GetFootprints()
+            for g in f.GraphicalItems()
+        )
     ):
         raise ValueError("Use a single rectangular two-layer board")
     e = edges[0]
@@ -87,8 +90,10 @@ def drill(board, cli, q):
         raise ValueError("Invalid stock margin")
     if side not in ("front", "back"):
         raise ValueError("Choose the stock face")
-    holes = [(round(margin + (w - x if side == "back" else x), 6),
-              round(margin + y, 6), d) for x, y, d in holes]
+    holes = [
+        (round(margin + (w - x if side == "back" else x), 6), round(margin + y, 6), d)
+        for x, y, d in holes
+    ]
     w, h = w + 2 * margin, h + 2 * margin
     result = dict(holes=holes, w=w, h=h, margin=margin, side=side)
     if "setup" not in q:

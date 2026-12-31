@@ -89,6 +89,7 @@ internal sealed partial class Studio : Form
                         if(Environment.GetEnvironmentVariable("STUDIO_TEST_LAUNCH")=="1") {
                             if(await web.ExecuteScriptAsync("document.body.innerText.includes('Basic / Professional')")!="true")
                                 throw new Exception("Missing mode switch");
+                            await VerifyDisplaySizes(web);
                             await VerifySuite();
                         }
                         Log("Verified workspace and board import");
@@ -104,6 +105,29 @@ internal sealed partial class Studio : Form
             Log(ex.ToString());Environment.ExitCode=1;
             if(!test)MessageBox.Show(ex.Message+"\nDiagnostics: "+Home,"PCB Studio");
             Close();
+        }
+    }
+
+    static async Task VerifyDisplaySizes(CoreWebView2 web)
+    {
+        try {
+            foreach (var (width,height,scale) in new[] {
+                (1366,768,1.0), (1093,614,1.25), (1280,720,1.5), (1920,1080,1.0)
+            }) {
+                var size=JsonSerializer.Serialize(new { width,height,deviceScaleFactor=scale,mobile=false });
+                await web.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride",size);
+                string layout=await web.ExecuteScriptAsync(@"(()=>{
+                    const board=document.querySelector('section svg')?.getBoundingClientRect();
+                    return [innerWidth,innerHeight,devicePixelRatio,document.body.scrollWidth,
+                            board?.width||0,board?.height||0];
+                })()");
+                var metrics=JsonSerializer.Deserialize<double[]>(layout)!;
+                if(metrics[0]!=width || metrics[1]!=height || Math.Abs(metrics[2]-scale)>0.01 ||
+                   metrics[3]>width || metrics[4]<300 || metrics[5]<250)
+                    throw new Exception("WebView layout check failed "+size+" observed "+layout);
+            }
+        } finally {
+            await web.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride","{}");
         }
     }
 
@@ -126,7 +150,7 @@ internal sealed partial class Studio : Form
             using var request=JsonDocument.Parse(body);
             string? action=request.RootElement.TryGetProperty("action",out var op)?op.GetString():null;
             if(professional) throw new IOException("Finish the native session first.");
-            if(action is "manager" or "gerber" or "calculator" or "professional" or "esp32" or "esp32s3" or "carrier32" or "carrierS3") {
+            if(action is "manager" or "gerber" or "calculator" or "professional" or "esp32" or "esp32s3" or "carrier32" or "carrierS3" or "audioS3") {
                 if(workers.Count!=0) throw new IOException("Wait for the active job.");
                 professional=ownsSession=true;
                 await Task.Yield();

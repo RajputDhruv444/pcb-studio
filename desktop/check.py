@@ -81,19 +81,29 @@ def call(**request):
 
 
 env["PCB_DESKTOP_LAB"] = "1"
+
+
 def verify_pack(pack):
     print(f"::notice::Installing {pack}", flush=True)
     assert call(action="installLab", pack=pack)["installed"] == pack
     if pack == "avr":
         for number in range(1, 7):
-            compiled = call(action="compileAVR", example=number,
-                            source=Path("firmware/lab.c").read_text())
+            compiled = call(
+                action="compileAVR",
+                example=number,
+                source=Path("firmware/lab.c").read_text(),
+            )
             assert compiled["hex"].strip().endswith(":00000001FF")
     elif pack == "esp":
         for cpu in ("esp32", "esp32s3"):
             sample = call(action="xtensa", cpu=cpu, step=0, sequence="999010", limit=37)
             assert sample["frames"] == [
-                ">9:037", ">9:074", ">9:111", ">0:074", ">1:037", ">0:000"
+                ">9:037",
+                ">9:074",
+                ">9:111",
+                ">0:074",
+                ">1:037",
+                ">0:000",
             ]
     else:
         hdl = Path("logic/and.v").read_text().replace("a & b", "a ^ b")
@@ -154,7 +164,12 @@ assert base64.b64decode(
 ).startswith(b"PK")
 
 assert call(action="professional", sheet=sheet, board=generated["board"])["opens"] == 0
-assert call(action="hierarchy", sheet=sheet, board=generated["board"], children=["R1", "D1"])["opens"] == 0
+assert (
+    call(
+        action="hierarchy", sheet=sheet, board=generated["board"], children=["R1", "D1"]
+    )["opens"]
+    == 0
+)
 for tool in ["kicad", "eeschema", "pcbnew", "gerbview", "pcb_calculator"]:
     assert (bin / (tool + ".exe")).exists(), tool
 subprocess.run(
@@ -256,3 +271,7 @@ proof = call(
     ),
 )
 assert len(proof["paths"]) == 2
+
+model = call(action="assemblyView", board=generated["board"])
+assert model["components"] == 3 and base64.b64decode(model["model"]).startswith(b"glTF")
+assert call(action="audioS3")["opens"] == 0

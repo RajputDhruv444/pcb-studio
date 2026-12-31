@@ -75,12 +75,21 @@ def test_mirror():
 
 def test_registered_drill_faces():
     board = (root / "examples/indicator.kicad_pcb").read_text()
-    setup = dict(tool=1, x=100, y=100, z=10, safe=4, depth=1.8,
-                 limit=2, feed=60, rpm=9000)
+    setup = dict(
+        tool=1, x=100, y=100, z=10, safe=4, depth=1.8, limit=2, feed=60, rpm=9000
+    )
 
     def drill(side, margin, travel=100):
-        return client.post("/api", json=dict(action="drillProof", board=board,
-            side=side, margin=margin, setup={**setup, "x": travel})).json()
+        return client.post(
+            "/api",
+            json=dict(
+                action="drillProof",
+                board=board,
+                side=side,
+                margin=margin,
+                setup={**setup, "x": travel},
+            ),
+        ).json()
 
     local = drill("front", 0)
     front = drill("front", 4.5)

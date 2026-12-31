@@ -12,6 +12,7 @@ try {
   await page.goto("http://127.0.0.1:8766");
   await page.getByText("Findings · 1").waitFor();
   for (const [width, height] of [
+    [1093, 614],
     [1366, 768],
     [1920, 1080],
   ]) {
@@ -34,6 +35,13 @@ try {
   await page.getByText("D13 · HIGH").waitFor();
   await click("Pause");
   await page.screenshot({ path: "docs/firmware.png" });
+  await page.getByLabel("Firmware example").selectOption("4");
+  await click("Start");
+  await page.getByText(/D4 echo · 1160 µs/).waitFor();
+  await page.getByText("D13 · HIGH").waitFor();
+  await click("Pause");
+  await page.getByLabel("Ultrasonic distance").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "docs/sonar.png" });
   await click("Compile and send");
   await page.getByText("esp32 >7:140").waitFor();
   await page.getByLabel("Xtensa target").selectOption("esp32s3");
@@ -68,6 +76,11 @@ try {
   await click("Synthesize and map with Yosys");
   await page.getByText(/5 discrete LVC gates/).waitFor();
   await click("AI Designer");
+  await click("Uno ultrasonic alarm");
+  await click("Propose and check ERC");
+  await page.getByText(/Uno 5 V logic only/).waitFor();
+  await page.screenshot({ path: "docs/robot-kit.png" });
+  await click("5V LED at 5mA");
   await click("Propose and check ERC");
   await page.getByText(/KiCad netlist matched/).waitFor();
   page.once("dialog", (d) => d.accept());
@@ -86,6 +99,14 @@ try {
   await page.getByLabel("Analysis").selectOption("dc");
   await click("Simulate");
   await page.getByText("Probe · 101 samples").waitFor();
+  await page.getByLabel("Circuit model").selectOption("pmos");
+  await page.getByText("External SPICE model").click();
+  await page
+    .getByLabel("SPICE model card")
+    .fill(".model lab PMOS(level=1 vto=-1.5 kp=1m)");
+  await click("Simulate");
+  await page.getByText("Probe · 101 samples").waitFor();
+  await page.screenshot({ path: "docs/spice-card.png" });
   await click("Inspect");
   await page
     .locator("header input[type=file]")
