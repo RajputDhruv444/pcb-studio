@@ -89,6 +89,15 @@ try {
   await page.getByLabel("Mill operation").selectOption("outline");
   await click("Validate milling paths");
   await page.getByText(/4 paths · 6 depth passes/).waitFor();
+  await page.getByLabel("More example boards").selectOption("fanout");
+  await click("Inspect");
+  await page.getByText("Findings · 2").waitFor();
+  await page.getByText("Pair length and skew").click();
+  await page.getByLabel("Route an aligned pair").check();
+  await click("Preview pair route");
+  await page.getByText("DATA_P · 30.4142 mm").waitFor();
+  await click("Apply matched pair");
+  await page.getByText("Findings · 0").waitFor();
   assert.deepEqual(errors, []);
   console.log("Workspace acceptance passed");
 } catch (e) {

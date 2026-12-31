@@ -285,9 +285,13 @@ def main(q):
         template["meta"]["filename"] = "board.kicad_pro"
         Path("board.kicad_pro").write_text(json.dumps(template), encoding="utf8")
     if action == "pair":
-        from pair_rules import prepare
+        from pair_rules import prepare, route
 
-        rule = prepare(b, q)
+        lines = []
+        if q.get("paired"):
+            rule, lines = route(b, q)
+        else:
+            rule = prepare(b, q)
     attached = action == "professional" or (action == "package" and "sheet" in q)
     if attached:
         from sheet import compile_sheet
@@ -313,7 +317,14 @@ def main(q):
     )
     report = json.loads(Path("report.json").read_bytes())
     if action == "pair":
-        return dict(rule=rule, report=report)
+        out = dict(rule=rule, report=report, lines=lines)
+        if (
+            lines
+            and not report["unconnected_items"]
+            and not any(v["severity"] == "error" for v in report["violations"])
+        ):
+            out["board"] = file.read_text(encoding="utf8")
+        return out
     if (generated or attached) and report["schematic_parity"]:
         raise ValueError(
             "Schematic parity failed: " + report["schematic_parity"][0]["description"]

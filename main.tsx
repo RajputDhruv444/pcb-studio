@@ -60,6 +60,7 @@ function save(name: string, data: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const studies: Record<string, string> = {
+  fanout: "Unrouted DATA pair",
   monitor: "Battery monitor",
   flasher: "555 LED flasher",
   regulator: "5 V regulator",
@@ -1047,7 +1048,11 @@ function App() {
             )}
             <button onClick={() => b && load(b.board)}>Run KiCad DRC</button>
             {tab === "Inspect" && b && (
-              <PairRules key={b.board} board={b.board} />
+              <PairRules
+                key={b.board}
+                board={b.board}
+                apply={(next) => load(next)}
+              />
             )}
             <h3>Findings · {issues.length}</h3>
             {issues.map((v, i) => (
@@ -1387,9 +1392,18 @@ function Diagram({
   );
 }
 
-function PairRules({ board }: { board: string }) {
+function PairRules({
+  board,
+  apply,
+}: {
+  board: string;
+  apply: (raw: string) => void;
+}) {
+  const [paired, choose] = state(false);
   const [result, set] = state<{
     rule: string;
+    board?: string;
+    lines: { name: string; length: number; points: number[][] }[];
     report: {
       violations: { description: string }[];
       unconnected_items: unknown[];
@@ -1401,9 +1415,9 @@ function PairRules({ board }: { board: string }) {
     <details>
       <summary>Pair length and skew</summary>
       <p>
-        Routed nets ending in _P and _N only. This standalone KiCad check does
-        not certify coupling, impedance or delay. Manufacturing exports use
-        their own rules.
+        Check _P and _N nets or route an aligned front pair with equal 45°
+        fanouts. Save rules separately. Impedance and delay require engineering
+        review.
       </p>
       <form
         onChange={() => {
@@ -1418,7 +1432,7 @@ function PairRules({ board }: { board: string }) {
           error("");
           try {
             const d = await (
-              await request({ board, action: "pair", ...q })
+              await request({ board, action: "pair", paired, ...q })
             ).json();
             if (!d.report) throw Error(d.error || "Unable to check lengths");
             set(d);
@@ -1430,6 +1444,37 @@ function PairRules({ board }: { board: string }) {
         }}
       >
         <fieldset disabled={busy}>
+          <label>
+            <input
+              type="checkbox"
+              checked={paired}
+              onChange={(e) => choose(e.target.checked)}
+            />
+            Route an aligned pair
+          </label>
+          {paired && (
+            <>
+              <p>
+                Requires two front pads per net and no existing pair tracks or
+                zones. The entire board must pass DRC with no opens to apply.
+              </p>
+              {Object.entries({ width: 0.25, gap: 0.25, uncoupled: 2 }).map(
+                ([key, v]) => (
+                  <label key={key}>
+                    {key} (mm)
+                    <input
+                      required
+                      type="number"
+                      min=".0001"
+                      step=".0001"
+                      name={key}
+                      defaultValue={v}
+                    />
+                  </label>
+                ),
+              )}
+            </>
+          )}
           <label>
             Pair prefix
             <input name="stem" required defaultValue="DATA" />
@@ -1450,7 +1495,7 @@ function PairRules({ board }: { board: string }) {
               </label>
             ),
           )}
-          <button>Check pair rules</button>
+          <button>{paired ? "Preview pair route" : "Check pair rules"}</button>
         </fieldset>
       </form>
       {err && <p role="alert">{err}</p>}
@@ -1460,6 +1505,19 @@ function PairRules({ board }: { board: string }) {
             Pair run · {result.report.violations.length} findings ·{" "}
             {result.report.unconnected_items.length} open
           </p>
+          {result.lines.map((line) => (
+            <p key={line.name}>
+              {line.name} · {line.length.toFixed(4)} mm
+            </p>
+          ))}
+          {result.board && (
+            <button className="primary" onClick={() => apply(result.board!)}>
+              Apply matched pair
+            </button>
+          )}
+          {result.lines.length > 0 && !result.board && (
+            <p>Route withheld. Resolve errors or open connections.</p>
+          )}
           {result.report.violations.map((v, i) => (
             <p key={i}>{v.description}</p>
           ))}

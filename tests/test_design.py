@@ -156,3 +156,35 @@ def test_active_models():
     assert 1.7 < op[1] < 2.2 and 0.005 < op[2] < 0.008
     rows = post("simulate", board=board, fixture="mosfet", volts=5, mode="dc")["rows"]
     assert rows[0][1] > 4.9 and rows[-1][1] < 0.3
+
+
+def test_matched_pair():
+    raw = (root / "examples/fanout.kicad_pcb").read_text()
+    params = dict(
+        board=raw,
+        paired=True,
+        stem="DATA",
+        minimum=30,
+        maximum=31,
+        skew=0.01,
+        width=0.25,
+        gap=0.25,
+        uncoupled=2,
+    )
+    d = post("pair", **params)
+    assert not d["report"]["violations"], d["report"]
+    assert len(d["lines"]) == 2 and all(
+        t["length"] == pytest.approx(30.414214, abs=0.00001) for t in d["lines"]
+    )
+    reread = post("inspect", board=d["board"])
+    assert len(reread["tracks"]) == 6 and not reread["report"]["unconnected_items"]
+    fail = post("pair", **{**params, "uncoupled": 1})
+    assert "board" not in fail and any(
+        v["type"] == "diff_pair_uncoupled_length_too_long"
+        for v in fail["report"]["violations"]
+    )
+    for patch in [dict(board=d["board"]), dict(gap=2), dict(stem="unknown")]:
+        assert (
+            "error"
+            in client.post("/api", json={"action": "pair", **params, **patch}).json()
+        )

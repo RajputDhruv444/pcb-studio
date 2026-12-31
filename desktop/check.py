@@ -184,3 +184,38 @@ assert [v["type"] for v in pair_report["violations"]] == ["length_out_of_range"]
 for action in ("carrier32", "carrierS3"):
     result = call(action=action)
     assert result["ready"] and not result["erc"] and not result["opens"]
+
+fanout = (root / "ui/examples/fanout.kicad_pcb").read_text()
+matched = call(
+    action="pair",
+    board=fanout,
+    stem="DATA",
+    minimum=30,
+    maximum=31,
+    skew=0.01,
+    paired=True,
+    width=0.25,
+    gap=0.25,
+    uncoupled=2,
+)
+assert matched["board"] and not matched["report"]["violations"]
+proof = call(
+    action="mill",
+    board=matched["board"],
+    setup=dict(
+        mode="front",
+        tool=0.15,
+        margin=4,
+        safe=3,
+        depth=0.08,
+        step=0.08,
+        feed=150,
+        plunge=50,
+        rpm=8000,
+        x=100,
+        y=80,
+        z=8,
+        limit=2,
+    ),
+)
+assert len(proof["paths"]) == 2
