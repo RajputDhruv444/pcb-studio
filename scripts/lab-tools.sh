@@ -13,6 +13,7 @@ while read -r digest path; do
   echo "$digest  $file" | sha256sum -c -
   dpkg-deb -x "$file" "$PCB_HOME/toolchains"
 done <<'PACKAGES'
+febe027d2d3f5a7e570844d55758339ab5490acc09f404f214a8719d89d07056 i/iverilog/iverilog_12.0-2+b1_amd64.deb
 7a5574cd3dad522d72de1304c4e9c15b730b217a7d6a5182c2d7e296ba6b528f a/avr-libc/avr-libc_2.2.1-1_all.deb
 d1b81c9a828371037a22a6daa75d1c88ac22941df2f9d729b2305b57cc940854 b/binutils-avr/binutils-avr_2.43.50.20250108-1_amd64.deb
 e1c9985199b9329bcb3efd7a720e9f0b82b8705e80efc883945e0f4be6a915fd g/gcc-avr/gcc-avr_14.2.0-2_amd64.deb

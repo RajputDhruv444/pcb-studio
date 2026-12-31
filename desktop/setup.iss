@@ -28,6 +28,7 @@ Source: "..\bundle\ui\*"; DestDir: "{app}\ui"; Flags: recursesubdirs ignoreversi
 Source: "..\bundle\Notices\*"; DestDir: "{app}\Notices"; Flags: recursesubdirs ignoreversion
 Source: "..\bundle\cad\share\kicad\3dmodels\*"; DestDir: "{app}\cad\share\kicad\3dmodels"; Flags: recursesubdirs onlyifdoesntexist
 Source: "..\bundle\worker\*.py"; DestDir: "{app}\worker"; Flags: ignoreversion
+Source: "..\bundle\worker\firmware\uart.c"; DestDir: "{app}\worker\firmware"; Flags: ignoreversion
 Source: "..\bundle\worker\pyclipper\*"; DestDir: "{app}\worker\pyclipper"; Flags: ignoreversion recursesubdirs
 Source: "..\bundle\worker\pyclipper-1.3.0.post6.dist-info\*"; DestDir: "{app}\worker\pyclipper-1.3.0.post6.dist-info"; Flags: ignoreversion recursesubdirs
 #else

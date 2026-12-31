@@ -1,5 +1,6 @@
+import { LabPack } from "./LabPack";
 import React, { useState } from "react";
-import { request, native } from "./bridge";
+import { request } from "./bridge";
 import lesson from "./firmware/uart.c?raw";
 
 type Measurement = {
@@ -43,13 +44,8 @@ export function Xtensa() {
         QEMU. Send one digit over UART0 and read back a requested servo angle.
         Each run starts a fresh virtual machine.
       </p>
-      {native && (
-        <p>
-          This experiment requires the Debian development environment. The
-          Windows host has no Xtensa toolchain.
-        </p>
-      )}
-      <fieldset className="strip" disabled={busy || !!native}>
+      <LabPack pack="esp" />
+      <fieldset className="strip" disabled={busy}>
         <select
           aria-label="Xtensa target"
           value={cpu}
@@ -79,7 +75,7 @@ export function Xtensa() {
           Start at 0°. Each digit requests 20° × digit. The compiled controller
           limits each change and retains its position between commands.
         </p>
-        <fieldset className="strip" disabled={busy || !!native}>
+        <fieldset className="strip" disabled={busy}>
           <label>
             UART digits
             <input

@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { Xtensa } from "./Xtensa";
+import { LabPack } from "./LabPack";
 import React, { useEffect, useRef, useState } from "react";
 import { request } from "./bridge";
 import { parseHex } from "./firmware/avr";
@@ -84,6 +85,7 @@ export function Firmware() {
     <div className="bench labspace">
       <h2>Firmware Lab</h2>
       <Xtensa />
+      <LabPack pack="avr" />
       <h3>ATmega328P · interactive bench</h3>
       <p>AVR8js · ATmega328P · 16 MHz virtual time · Uno pin labels</p>
       <fieldset disabled={compiling} className="strip">
@@ -192,8 +194,8 @@ export function Firmware() {
       <details>
         <summary>AVR C editor and compiler</summary>
         <p>
-          Trusted local lessons only · ATmega328P · Debian lab tools. Select an
-          example before compiling. Editing leaves the current HEX unchanged.
+          Trusted local lessons only · ATmega328P. Select an example before
+          compiling. Editing leaves the current HEX unchanged.
         </p>
         <button disabled={compiling || selection === 4} onClick={compile}>
           {compiling ? "Compiling…" : "Compile and load HEX"}

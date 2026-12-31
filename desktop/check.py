@@ -55,7 +55,7 @@ def call(**request):
             cwd=name,
             env=env,
             capture_output=True,
-            timeout=120,
+            timeout=1200 if request.get("action") == "installLab" else 120,
         )
         if proc.returncode:
             raise RuntimeError(str(proc.returncode) + repr(proc.stderr[-900:]))
@@ -79,6 +79,28 @@ def call(**request):
                 shutil.copyfile(path / file, folder / file)
         return data
 
+
+env["PCB_DESKTOP_LAB"] = "1"
+for pack in ("avr", "esp", "logic"):
+    print(f"::notice::Installing {pack}", flush=True)
+    assert call(action="installLab", pack=pack)["installed"] == pack
+    if pack == "avr":
+        for number in range(1, 5):
+            compiled = call(action="compileAVR", example=number,
+                            source=Path("firmware/lab.c").read_text())
+            assert compiled["hex"].strip().endswith(":00000001FF")
+    elif pack == "esp":
+        for cpu in ("esp32", "esp32s3"):
+            sample = call(action="xtensa", cpu=cpu, step=0, sequence="999010", limit=37)
+            assert sample["frames"] == [
+                ">9:037", ">9:074", ">9:111", ">0:074", ">1:037", ">0:000"
+            ]
+    else:
+        hdl = Path("logic/and.v").read_text().replace("a & b", "a ^ b")
+        result = call(action="synthesize", hdl=hdl)
+        assert result["vector"] == "0110" and "$enddefinitions" in result["vcd"]
+    print(f"::notice::Windows {pack} execution passed", flush=True)
+env.pop("PCB_DESKTOP_LAB")
 
 assert len(call(action="library", key="Timer:NE555P")["pads"]) == 8
 raw = (root / "ui/examples/bridge.kicad_pcb").read_text()

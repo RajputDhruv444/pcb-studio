@@ -10,6 +10,8 @@ Move-Item dist bundle/ui
 New-Item -ItemType Directory bundle/ui/examples | Out-Null
 Copy-Item examples/*.kicad_pcb bundle/ui/examples
 Copy-Item *.py bundle/worker
+New-Item -ItemType Directory bundle/worker/firmware | Out-Null
+Copy-Item firmware/uart.c bundle/worker/firmware
 Copy-Item LICENSE,THIRD_PARTY.md,WINDOWS.md bundle
 Move-Item cad,router bundle
 $env:KICAD9_DATA="$bundle\cad\share\kicad"

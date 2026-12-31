@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from lab_packs import executable, environment
 
 GATES = {
     "0001": ("and", "08"),
@@ -16,6 +17,8 @@ GATES = {
 
 
 def tool(name):
+    if os.name == "nt":
+        return executable(name)
     folder = Path(os.environ["PCB_HOME"]) / "toolchains/usr/bin"
     exe = folder / (name + (".exe" if os.name == "nt" else ""))
     if not exe.is_file():
@@ -27,12 +30,9 @@ def tool(name):
 
 def execute(name, *args):
     exe = tool(name)
-    env = dict(
-        PATH=str(exe.parent) + os.pathsep + os.defpath,
-        LANG="C",
-        TMPDIR=str(Path.cwd()),
-        HOME=str(Path.cwd()),
-    )
+    env = environment(exe)
+    if name == "iverilog" and os.name != "nt":
+        args = ("-B", exe.parent.parent / "lib/x86_64-linux-gnu/ivl", *args)
     p = subprocess.run(
         [exe, *args],
         capture_output=True,
@@ -45,8 +45,7 @@ def execute(name, *args):
     return p.stdout.decode(errors="replace")
 
 
-def synthesize(q, run):
-    from designer import propose
+def evaluate(q):
 
     source = q["hdl"]
     if len(source) > 2000:
@@ -72,11 +71,37 @@ def synthesize(q, run):
         ),
     )
     bits = "".join(re.findall(r"Eval result: .*? = 1'([01])\.", log))
+    Path("bench.v").write_text("""module bench;
+reg a,b;
+wire y;
+gate2 dut(a,b,y);
+integer i;
+initial begin
+  $dumpfile("response.vcd");
+  $dumpvars(0,bench);
+  for(i=0;i<4;i=i+1) begin
+    {a,b}=i[1:0]; #10; $display("Y=%b",y);
+  end
+  $finish;
+end
+endmodule""")
+    execute("iverilog", "-g2012", "-o", "bench.vvp", "gate.v", "bench.v")
+    sim = execute("vvp", "bench.vvp")
+    if len(bits) != 4 or bits != "".join(re.findall(r"Y=([01])", sim)):
+        raise ValueError("Icarus and Yosys disagree on the truth table")
+    cells = json.loads(Path("gate.json").read_bytes())["modules"]["gate2"]["cells"]
+    return dict(vector=bits, cells=[c["type"] for c in cells.values()],
+                vcd=Path("response.vcd").read_text())
+
+
+def synthesize(q, run):
+    from designer import propose
+    result = evaluate(q)
+    bits = result["vector"]
     if bits not in GATES:
         raise ValueError(f"Truth vector {bits} has no qualified physical mapping")
     data = propose({"description": GATES[bits][0] + " gate"}, run)
-    cells = json.loads(Path("gate.json").read_bytes())["modules"]["gate2"]["cells"]
-    data.update(vector=bits, cells=[c["type"] for c in cells.values()])
+    data.update(result)
     return data
 
 

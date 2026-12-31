@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { LabPack } from "./LabPack";
 import React, { useState } from "react";
 import { request } from "./bridge";
 import type { Drawing } from "./Sheet";
@@ -45,6 +46,7 @@ function Logic({
     );
   return (
     <>
+      <LabPack pack="logic" />
       <h3>Two-input Verilog · gate2</h3>
       <textarea
         aria-label="Verilog"
@@ -63,12 +65,28 @@ function Logic({
       ) : (
         <p>Keep the module ports and edit the expression after assign y =</p>
       )}
+      <button
+        onClick={async () => {
+          try {
+            const r = await request({ action: "simulateHDL", hdl });
+            const data = await r.json();
+            if (!r.ok || !data.vcd) throw Error(data.error || "No waveform");
+            set(waveforms(data.vcd));
+            title("Icarus + Yosys · 00, 01, 10, 11 → " + data.vector);
+            error("");
+          } catch (e) {
+            error(String(e));
+          }
+        }}
+      >
+        Simulate with Icarus
+      </button>
       <button className="primary" onClick={() => map(hdl)}>
         Synthesize and map with Yosys
       </button>
       <p>
-        Debian lab tools · Boolean expressions over a and b. Supported results
-        include AND, NAND, OR, NOR and XOR. The recording below is independent.
+        Boolean expressions over a and b. Supported results include AND, NAND,
+        OR, NOR and XOR. Run simulation to replace the example trace.
       </p>
       <h3>Trace · {name}</h3>
       <label>

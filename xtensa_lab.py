@@ -2,6 +2,8 @@
 
 import os
 import selectors
+import socket
+from lab_packs import executable, environment
 import subprocess
 import time
 import hashlib
@@ -30,16 +32,13 @@ def lesson(q):
     base = Path(os.environ["PCB_HOME"]) / "xtensa"
     cc = base / "xtensa-esp-elf/bin" / f"xtensa-{cpu}-elf-gcc"
     emulator = base / "qemu/bin/qemu-system-xtensa"
-    if os.name != "posix" or not cc.is_file() or not emulator.is_file():
-        raise ValueError(
-            "Install the Espressif development tools on Debian with scripts/xtensa-tools.sh"
-        )
-    env = dict(
-        PATH=str(cc.parent) + os.pathsep + os.defpath,
-        LANG="C",
-        HOME=str(Path.cwd()),
-        TMPDIR=str(Path.cwd()),
-    )
+    if os.name == "nt":
+        cc = executable(f"xtensa-{cpu}-elf-gcc")
+        emulator = executable("qemu-system-xtensa")
+    if not cc.is_file() or not emulator.is_file():
+        raise ValueError("Install the Espressif tools first")
+    env = environment(cc)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     Path("uart.c").write_bytes(
         (Path(__file__).resolve().parent / "firmware/uart.c").read_bytes()
     )
@@ -64,11 +63,21 @@ def lesson(q):
             "uart.elf",
             "uart.c",
         ],
-        env=env,
+        env=env, creationflags=flags,
         timeout=15,
         check=True,
         capture_output=True,
     )
+    # Windows selectors cannot poll QEMU's stdio pipes. Use a loopback UART
+    # client connected to a single-use host socket. The guest has no NIC.
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(10)
+        return exchange(listener, emulator, sequence, limit, flags, cpu)
+
+
+def exchange(listener, emulator, sequence, limit, flags, cpu):
     frames = []
     position = 0
     output = b""
@@ -83,28 +92,31 @@ def lesson(q):
                 "-monitor",
                 "none",
                 "-serial",
-                "stdio",
+                f"tcp:127.0.0.1:{listener.getsockname()[1]}",
                 "-nic",
                 "none",
                 "-no-reboot",
                 "-kernel",
                 "uart.elf",
             ],
-            env=env,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
+            env=environment(emulator), creationflags=flags,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         ) as proc,
         selectors.DefaultSelector() as sel,
     ):
+        channel = None
         try:
-            sel.register(proc.stdout, selectors.EVENT_READ)
+            channel, _ = listener.accept()
+            listener.close()
+            sel.register(channel, selectors.EVENT_READ)
             deadline = time.monotonic() + 5
             sent = False
             while time.monotonic() < deadline and len(output) < 2048:
                 if not sel.select(0.2):
                     continue
-                data = os.read(proc.stdout.fileno(), 256)
+                data = channel.recv(256)
                 if not data:
                     break
                 output += data
@@ -128,10 +140,11 @@ def lesson(q):
                         )
                 digit = sequence[len(frames)]
                 output = b">"
-                proc.stdin.write(digit.encode())
-                proc.stdin.flush()
+                channel.sendall(digit.encode())
                 sent = True
         finally:
+            if channel is not None:
+                channel.close()
             proc.kill()
             proc.wait()
     raise ValueError("No matching QEMU UART response")

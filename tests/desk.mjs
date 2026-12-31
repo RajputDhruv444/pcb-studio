@@ -56,6 +56,9 @@ try {
     .fill(
       "module gate2(input a,input b,output y); assign y = a ^ b; endmodule",
     );
+  await click("Simulate with Icarus");
+  await page.getByText(/Icarus \+ Yosys .*0110/).waitFor();
+  await page.screenshot({path:"docs/logic-wave.png"});
   await click("Synthesize and map with Yosys");
   await page
     .getByText(/SN74LVC1G86DBVR/)

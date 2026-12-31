@@ -80,6 +80,12 @@ file = Path("board.kicad_pcb")
 
 
 def main(q, *, children=None):
+    if q.get("action") == "installLab" and os.environ.get("PCB_DESKTOP_LAB") == "1":
+        from lab_packs import install
+        return install(q["pack"])
+    if q.get("action") == "simulateHDL":
+        from logic_tools import evaluate
+        return evaluate(q)
     if q.get("action") == "carrierCopy":
         from carriers import archive
 

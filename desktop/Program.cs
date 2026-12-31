@@ -167,6 +167,7 @@ internal sealed partial class Studio : Form
             run.Environment["PYTHONPATH"]=Path.Combine(Root,"worker");
             run.Environment["PATH"]=bin+";"+Environment.SystemDirectory;
             run.Environment["PCB_HOME"]=Path.Combine(Root,"worker");
+            if(action=="installLab")run.Environment["PCB_DESKTOP_LAB"]="1";
             run.Environment["PCB_ROUTER"]=Path.Combine(Root,"router","freerouting-cli.exe");
             run.Environment["FREEROUTING__USER_DATA_PATH"]=Path.Combine(Home,"Router");
             run.Environment["KICAD_CACHE_HOME"]=Path.Combine(Home,"WorkerCache");
@@ -175,7 +176,7 @@ internal sealed partial class Studio : Form
             foreach(var key in new[]{"footprint","symbol"})run.Environment["KICAD9_"+key.ToUpperInvariant()+"_DIR"]=Path.Combine(run.Environment["KICAD9_DATA"]!,key+"s");
             process=Process.Start(run)!;
             workers.Add(id,process);
-            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(120));
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(action=="installLab" ? 1200 : 120));
             string result=Path.Combine(temp,"result.json");
             if(process.ExitCode!=0 || !File.Exists(result) || new FileInfo(result).Length>64000000)
                 throw new Exception("Worker failed or output too large. Check the installed runtimes.");
