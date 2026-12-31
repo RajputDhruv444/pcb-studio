@@ -1,0 +1,37 @@
+name: PCB Studio checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  engineering:
+    runs-on: ubuntu-latest
+    container: debian:13
+    timeout-minutes: 25
+    steps:
+      - name: Install Debian tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git xz-utils libslirp0 libsdl2-2.0-0 libpixman-1-0 libgcrypt20 libmpc3 libtcl8.6 libreadline8t64 iverilog chromium python3-venv kicad kicad-symbols kicad-templates kicad-footprints
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - shell: bash
+        run: |
+          bash scripts/setup.sh
+          bash scripts/lab-tools.sh
+          bash scripts/xtensa-tools.sh
+          source scripts/activate
+          .venv/bin/python -m pip install -r requirements-dev.txt
+          .venv/bin/python -m pytest -q
+          bash scripts/start.sh &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8766/ >/dev/null
+          node tests/browser.mjs
+          node tests/capture.mjs
+          node tests/avr.mjs
+          node tests/updates.mjs
+          node tests/download.mjs
+          node tests/desk.mjs
+          iverilog -g2012 -o /tmp/gate logic/and.v logic/testbench.v
+          vvp /tmp/gate

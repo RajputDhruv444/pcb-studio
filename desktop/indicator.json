@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "test",
+  "w": 55,
+  "h": 40,
+  "parts": [
+    {
+      "key": "Device:R",
+      "ref": "R1",
+      "value": "470R",
+      "fp": "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal",
+      "x": 350,
+      "y": 150,
+      "nets": {
+        "1": "VCC",
+        "2": "ANODE"
+      },
+      "angle": 90
+    },
+    {
+      "key": "Device:LED",
+      "ref": "D1",
+      "value": "Red",
+      "fp": "LED_THT:LED_D5.0mm",
+      "x": 650,
+      "y": 350,
+      "nets": {
+        "1": "GND",
+        "2": "ANODE"
+      },
+      "mirror": true
+    },
+    {
+      "key": "Connector_Generic:Conn_01x02",
+      "ref": "J1",
+      "value": "5V",
+      "fp": "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
+      "x": 150,
+      "y": 350,
+      "nets": {
+        "1": "VCC",
+        "2": "GND"
+      }
+    }
+  ]
+}

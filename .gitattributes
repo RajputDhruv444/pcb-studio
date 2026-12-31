@@ -1,0 +1,5 @@
+*.sh text eol=lf
+scripts/activate text eol=lf
+scripts/freerouting text eol=lf
+*.bat text eol=crlf
+*.step binary
